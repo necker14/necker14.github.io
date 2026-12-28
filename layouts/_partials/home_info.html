@@ -2,14 +2,18 @@
 <article class="first-entry home-info hero-card">
     <div class="hero-inner">
         {{- with .imageUrl }}
-        <img class="hero-avatar" src="{{ . | relURL }}" alt="{{ $.Title }}" width="96" height="96" loading="eager" />
+        <div class="hero-avatar-wrap">
+            <img class="hero-avatar" src="{{ . | relURL }}" alt="{{ $.Title }}" loading="eager" />
+        </div>
         {{- end }}
-        <h1 class="hero-title">{{ .Title | markdownify }}</h1>
-        {{- with .Content }}
-        <div class="hero-bio">{{ . | $.Page.RenderString (dict "display" "block") }}</div>
-        {{- end }}
-        <div class="hero-social">
-            {{ partial "social_icons.html" (dict "align" site.Params.homeInfoParams.AlignSocialIconsTo) }}
+        <div class="hero-text">
+            <h1 class="hero-title">{{ .Title | markdownify }}</h1>
+            {{- with .Content }}
+            <div class="hero-bio">{{ . | $.Page.RenderString (dict "display" "block") }}</div>
+            {{- end }}
+            <div class="hero-social">
+                {{ partial "social_icons.html" (dict "align" site.Params.homeInfoParams.AlignSocialIconsTo) }}
+            </div>
         </div>
     </div>
 </article>

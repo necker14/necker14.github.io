@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>管理后台 · Kevin的自留地</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand">
+            <span class="brand-dot"></span>
+            <span>Kevin的自留地 <span class="brand-sep">/</span> 管理后台</span>
+        </div>
+        <div class="topbar-actions">
+            <a class="btn btn-ghost" href="/" target="_blank" rel="noopener">查看博客</a>
+            <button class="btn btn-ghost" id="btnSettings" hidden>设置</button>
+            <button class="btn btn-ghost" id="btnLogout" hidden>退出</button>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+
+    <!-- 1. 登录 / 首次使用 -->
+    <section id="gate" class="gate" hidden>
+        <h1>连接你的 GitHub 仓库</h1>
+        <p class="gate-lead">这个后台直接读写 <code>necker14/necker14.github.io</code> 仓库，编辑并保存后会通过 GitHub Actions 自动部署上线。Token 只保存在你当前浏览器里。</p>
+        <ol class="gate-steps">
+            <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained token 创建页</a></li>
+            <li>Token name 随便填（如 <code>blog-admin</code>），Expiration 选一个较长的时间（如 1 年）</li>
+            <li>Repository access 选 <b>Only select repositories</b> → 只勾 <code>necker14/necker14.github.io</code></li>
+            <li>Permissions → Repository permissions → <b>Contents</b> 设为 <b>Read and write</b>（Metadata 会自动带上只读）</li>
+            <li>点 Generate token，复制生成的 <code>github_pat_...</code> 粘贴到下面</li>
+        </ol>
+        <div class="gate-form">
+            <input type="password" id="gateToken" placeholder="粘贴 GitHub Token（github_pat_... ）" autocomplete="off" spellcheck="false">
+            <button class="btn btn-primary" id="btnConnect">连接</button>
+        </div>
+        <p class="gate-error" id="gateError" hidden></p>
+        <p class="gate-note">也支持经典 Token（勾选 <code>repo</code> 权限）。请勿在公共电脑上保存。</p>
+    </section>
+
+    <!-- 2. 文章列表 -->
+    <section id="listView" hidden>
+        <div class="list-head">
+            <div>
+                <h1>文章管理</h1>
+                <p class="list-sub" id="listSub">正在加载…</p>
+            </div>
+            <div class="list-head-actions">
+                <button class="btn btn-ghost" id="btnRefresh">刷新</button>
+                <button class="btn btn-primary" id="btnNew">＋ 新建文章</button>
+            </div>
+        </div>
+        <div id="postList" class="post-list"></div>
+    </section>
+
+    <!-- 3. 编辑器 -->
+    <section id="editorView" hidden>
+        <div class="editor-head">
+            <button class="btn btn-ghost" id="btnBack">← 返回列表</button>
+            <div class="editor-head-title" id="editorModeLabel">编辑文章</div>
+        </div>
+
+        <div class="card">
+            <div class="row row-2">
+                <div class="field">
+                    <label for="fTitle">标题</label>
+                    <input type="text" id="fTitle" placeholder="文章标题">
+                </div>
+                <div class="field">
+                    <label for="fSlug">链接名 slug <span class="hint">文章地址：/post/&lt;slug&gt;/</span></label>
+                    <input type="text" id="fSlug" placeholder="例如 wo-de-wen-zhang" spellcheck="false" autocapitalize="off">
+                </div>
+            </div>
+            <div class="row row-3">
+                <div class="field">
+                    <label for="fDate">日期</label>
+                    <input type="date" id="fDate">
+                </div>
+                <div class="field">
+                    <label for="fTags">标签 <span class="hint">用逗号分隔，如：杂文, 生活</span></label>
+                    <input type="text" id="fTags" placeholder="标签1, 标签2">
+                </div>
+                <div class="field field-check">
+                    <label for="fDraft">状态</label>
+                    <label class="check-label"><input type="checkbox" id="fDraft"> 存为草稿（不公开发布）</label>
+                </div>
+            </div>
+            <div class="row row-cover">
+                <div class="field">
+                    <label for="fCover">封面图 URL <span class="hint">留空则文章不显示封面</span></label>
+                    <div class="input-with-btn">
+                        <input type="text" id="fCover" placeholder="https://cloudflare-imgbed-dxo.pages.dev/file/blog/…" spellcheck="false">
+                        <button class="btn" id="btnUploadCover" type="button">上传封面</button>
+                        <button class="btn btn-ghost" id="btnClearCover" type="button">清空</button>
+                    </div>
+                    <input type="file" id="coverFile" accept="image/*" hidden>
+                    <div class="cover-preview" id="coverPreview" hidden><img alt="封面预览"></div>
+                </div>
+                <div class="field">
+                    <label for="fCoverAlt">封面描述 alt</label>
+                    <input type="text" id="fCoverAlt" placeholder="默认与标题相同">
+                </div>
+            </div>
+        </div>
+
+        <div class="card editor-body-card">
+            <div class="editor-toolbar">
+                <span class="toolbar-label">正文（Markdown）</span>
+                <div class="toolbar-actions">
+                    <button class="btn" id="btnUploadBody" type="button">上传图片</button>
+                    <button class="btn" id="btnPreview" type="button">预览</button>
+                </div>
+                <input type="file" id="bodyFiles" accept="image/*" multiple hidden>
+            </div>
+            <textarea id="fBody" spellcheck="false" placeholder="用 Markdown 写正文，图片可以点「上传图片」自动传到你的图床并插入链接"></textarea>
+            <div id="previewPane" class="md-preview" hidden></div>
+        </div>
+
+        <div class="editor-foot">
+            <div class="save-status" id="saveStatus"></div>
+            <div class="editor-foot-actions">
+                <button class="btn btn-ghost" id="btnCancel">取消</button>
+                <button class="btn btn-primary" id="btnSave">保存并发布</button>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<!-- 设置弹窗 -->
+<div class="modal-mask" id="settingsModal" hidden>
+    <div class="modal-card">
+        <div class="modal-head">
+            <h2>设置</h2>
+            <button class="btn btn-ghost" id="btnCloseSettings">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="kv"><span>GitHub 仓库</span><code>necker14/necker14.github.io</code>（main 分支）</div>
+            <div class="kv"><span>图床地址</span><code>https://cloudflare-imgbed-dxo.pages.dev</code>（目录 blog）</div>
+            <div class="field">
+                <label for="fImgToken">图床 API Token <span class="hint">仅「上传」权限，用于在后台直接上传图片</span></label>
+                <input type="password" id="fImgToken" placeholder="imgbed_..." autocomplete="off" spellcheck="false">
+            </div>
+            <p class="modal-tip">Token 保存在当前浏览器的 localStorage 里，不会写进仓库。</p>
+        </div>
+        <div class="modal-foot">
+            <button class="btn btn-primary" id="btnSaveSettings">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="/admin/marked.min.js"></script>
+<script src="/admin/admin.js"></script>
+</body>
+</html>

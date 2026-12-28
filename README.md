@@ -10,7 +10,8 @@
 | `content/archives.md` | 「归档」页（使用 PaperMod 的 archives 布局） |
 | `hugo.toml` | 站点配置：标题、导航、社交链接、页脚格言等 |
 | `static/` | 站点静态资源：`favicon.ico`、头像 `/images/avatar.png`、`/css/custom.css`（绿色强调色等自定义样式） |
-| `static/css/custom.css` | 覆盖 PaperMod 默认样式，保持旧站的 #23B175 绿色主色 |
+| `static/css/custom.css` | 覆盖 PaperMod 默认样式：绿色主色 #23B175、首页 hero 卡片、PC 端双列卡片与阅读宽度等 |
+| `static/admin/` | 站内管理后台（`/admin/`），单页应用，直接用 GitHub API 读写文章 |
 | `themes/PaperMod` | 主题（git submodule） |
 | `.github/workflows/deploy.yml` | 推送到 GitHub Actions 自动部署到 GitHub Pages |
 
@@ -39,6 +40,17 @@ cover:
 - 草稿把 `draft: true` 改回 `false` 再推送即可发布。
 - 文章的封面图 `cover.image` 和正文图片都放在自建图床 <https://cloudflare-imgbed-dxo.pages.dev/>（Maryt ImgHub），上传后把返回的 `/file/blog/...` 链接拼上域名即可使用。
 - 正文图片直接写 Markdown：`![说明](https://cloudflare-imgbed-dxo.pages.dev/file/blog/xxx.jpg)`。
+
+## 站内管理后台（/admin/）
+
+线上地址：<https://necker14.github.io/admin/>，不用本地环境，浏览器里就能增删改文章、上传图片。
+
+1. **首次连接 GitHub**：按页面提示创建一个 Fine-grained Token（Repository access 只选 `necker14/necker14.github.io`，Repository permissions → Contents 设为 Read and write），粘贴后点「连接」。Token 只存在当前浏览器的 localStorage。
+2. **设置图床 Token**：点右上角「设置」，填入图床 API Token（仅需 upload 权限，可在图床管理后台 → API Token 里创建），之后就能在正文/封面处直接上传图片到图床 `blog` 目录。
+3. 支持：文章列表、新建/编辑文章（标题、slug、日期、标签、草稿、封面、Markdown 正文）、Markdown 预览、删除文章、上传正文图片和封面。
+4. 保存/删除会直接向 `main` 分支提交 commit，GitHub Actions 约 1 分钟后自动部署上线；草稿（`draft: true`）不会发布。
+
+后台是纯静态页面，代码在 `static/admin/`（`index.html` + `admin.css` + `admin.js` + 本地化的 `marked.min.js`），`robots.txt` 已屏蔽 `/admin/`。
 
 ## 本地预览
 
