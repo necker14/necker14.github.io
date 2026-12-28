@@ -68,12 +68,8 @@ hasCJKLanguage = true
 [[params.socialIcons]]
   name = "telegram"
   url = "https://t.me/SunAiLiu"
-[[params.socialIcons]]
-  name = "bilibili"
-  url = "https://space.bilibili.com/1"
 
   [params.footer]
-    text = "页脚测试文字"
     hideCopyright = false
 
 # 导航：与旧站一致（首页 / 归档 / 标签 / 关于）

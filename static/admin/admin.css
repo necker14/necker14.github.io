@@ -281,7 +281,7 @@ code {
     margin-left: 4px;
 }
 
-input[type="text"], input[type="password"], input[type="date"], textarea {
+input[type="text"], input[type="password"], input[type="date"], input[type="number"], textarea {
     width: 100%;
     padding: 9px 12px;
     font-size: 14.5px;

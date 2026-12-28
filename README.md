@@ -50,6 +50,11 @@ cover:
 3. 支持：文章列表、新建/编辑文章（标题、slug、日期、标签、草稿、封面、Markdown 正文）、Markdown 预览、删除文章、上传正文图片和封面。
 4. 保存/删除会直接向 `main` 分支提交 commit，GitHub Actions 约 1 分钟后自动部署上线；草稿（`draft: true`）不会发布。
 
+后台分两个标签页：
+
+- **文章**：文章列表、新建/编辑/删除、Markdown 预览、正文图片与封面上传到图床。
+- **站点设置**：可视化修改 `hugo.toml` 与 `static/css/custom.css`——站点标题、作者、描述、默认主题、首页每页文章数、首页大标题/副标题、头像（上传自动裁成 256×256 PNG）、站点图标 favicon、强调色、社交链接（增删/换图标）、导航菜单（增删/排序）、版权文字与页脚额外文字。保存时通过 Git Data API 一次性提交多个文件，约 1 分钟后自动部署。
+
 后台是纯静态页面，代码在 `static/admin/`（`index.html` + `admin.css` + `admin.js` + 本地化的 `marked.min.js`），`robots.txt` 已屏蔽 `/admin/`。
 
 ## 本地预览
