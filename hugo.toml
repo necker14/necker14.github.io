@@ -3,6 +3,7 @@ title = "Kevin的自留地"
 locale = "zh-CN"
 defaultContentLanguage = "zh"
 theme = "PaperMod"
+timeZone = "Asia/Shanghai"
 
 enableRobotsTXT = true
 buildDrafts = false
@@ -58,15 +59,15 @@ hasCJKLanguage = true
     imageUrl = "/images/avatar.png"
     Content = "某人的博客\n\n梦想 | 现实 | 学习 | 唠叨"
 
-  [[params.socialIcons]]
-    name = "github"
-    url = "https://github.com/necker14"
-  [[params.socialIcons]]
-    name = "zhihu"
-    url = "https://www.zhihu.com/people/liu-yihan-11"
-  [[params.socialIcons]]
-    name = "telegram"
-    url = "https://t.me/SunAiLiu"
+[[params.socialIcons]]
+  name = "github"
+  url = "https://github.com/necker14"
+[[params.socialIcons]]
+  name = "zhihu"
+  url = "https://www.zhihu.com/people/liu-yihan-11"
+[[params.socialIcons]]
+  name = "telegram"
+  url = "https://t.me/SunAiLiu"
 
   [params.footer]
     hideCopyright = false
@@ -92,5 +93,3 @@ hasCJKLanguage = true
   name = "关于"
   url = "/post/about/"
   weight = 40
-# 中文环境时区（front matter 日期不带时区时按此解析）
-timeZone = "Asia/Shanghai"
