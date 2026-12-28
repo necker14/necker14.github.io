@@ -226,9 +226,13 @@
         $('gate').hidden = name !== 'gate';
         $('listView').hidden = name !== 'list';
         $('editorView').hidden = name !== 'editor';
+        $('settingsView').hidden = name !== 'settings';
         const logged = !!state.ghToken && name !== 'gate';
         $('btnSettings').hidden = !logged;
         $('btnLogout').hidden = !logged;
+        $('tabs').hidden = !logged;
+        $('tabPosts').classList.toggle('active', name === 'list' || name === 'editor');
+        $('tabSite').classList.toggle('active', name === 'settings');
         window.scrollTo(0, 0);
     }
 
@@ -573,6 +577,516 @@
     }
 
     // ---------------------------------------------------------------
+    // 站点设置（读写 hugo.toml / custom.css / 头像 / 站点图标）
+    // ---------------------------------------------------------------
+    const TOML_PATH = 'hugo.toml';
+    const CSS_PATH = 'static/css/custom.css';
+    const SOCIAL_ICONS = ['github', 'zhihu', 'telegram', 'bilibili', 'douban', 'neteasecloudmusic', 'wechat', 'email', 'rss', 'x', 'twitter', 'youtube', 'instagram', 'reddit', 'steam', 'qq', 'facebook', 'linkedin'];
+
+    const siteState = {
+        loaded: false,
+        tomlRaw: '',
+        cssRaw: '',
+        site: null,
+        pendingAvatar: null,
+        pendingFavicon: null,
+        pendingAvatarPreview: '',
+    };
+
+    function decodeTomlScalar(v) {
+        v = String(v == null ? '' : v).trim();
+        if (!v) return '';
+        if (v.startsWith('"')) { try { return JSON.parse(v); } catch (e) { return v.slice(1, -1); } }
+        if (v === 'true') return true;
+        if (v === 'false') return false;
+        if (/^-?\d+$/.test(v)) return parseInt(v, 10);
+        return v;
+    }
+
+    function tomlBlocks(lines) {
+        const blocks = [];
+        let cur = null;
+        for (let i = 0; i < lines.length; i++) {
+            const h = lines[i].trim().match(/^(\[\[?[^\[\]]+\]?\])$/);
+            if (h) {
+                cur = { header: h[1], start: i, lines: [] };
+                blocks.push(cur);
+            } else if (cur) {
+                cur.lines.push(lines[i]);
+            }
+        }
+        return blocks;
+    }
+
+    function blockValue(block, key) {
+        for (const l of block.lines) {
+            const m = l.match(/^\s*([A-Za-z0-9_-]+)\s*=\s*(.+)$/);
+            if (m && m[1] === key) return decodeTomlScalar(m[2]);
+        }
+        return undefined;
+    }
+
+    function parseSiteConfig(tomlRaw, cssRaw) {
+        const lines = tomlRaw.split('\n');
+        let firstSection = lines.findIndex((l) => /^\s*\[/.test(l));
+        if (firstSection < 0) firstSection = lines.length;
+        const top = {};
+        for (let i = 0; i < firstSection; i++) {
+            const m = lines[i].match(/^([A-Za-z0-9_-]+)\s*=\s*(.+)$/);
+            if (m) top[m[1]] = decodeTomlScalar(m[2]);
+        }
+        const blocks = tomlBlocks(lines);
+        const blk = (header) => blocks.find((b) => b.header === header) || { lines: [] };
+        const params = blk('[params]');
+        const home = blk('[params.homeInfoParams]');
+        const footer = blk('[params.footer]');
+        const assets = blk('[params.assets]');
+        const pag = blk('[pagination]');
+        const socials = blocks.filter((b) => b.header === '[[params.socialIcons]]')
+            .map((b) => ({ name: blockValue(b, 'name') || 'github', url: blockValue(b, 'url') || '' }));
+        const menu = blocks.filter((b) => b.header === '[[menu.main]]')
+            .map((b) => ({
+                identifier: blockValue(b, 'identifier') || '',
+                name: blockValue(b, 'name') || '',
+                url: blockValue(b, 'url') || '',
+            }));
+        const accentMatch = String(cssRaw).match(/--accent:\s*(#[0-9a-fA-F]{3,8})/);
+        return {
+            title: top.title || '',
+            copyright: top.copyright || '',
+            description: blockValue(params, 'description') || '',
+            author: blockValue(params, 'author') || '',
+            defaultTheme: blockValue(params, 'defaultTheme') || 'auto',
+            pagerSize: blockValue(pag, 'pagerSize') || 10,
+            homeTitle: blockValue(home, 'Title') || '',
+            homeBio: blockValue(home, 'Content') || '',
+            imageUrl: blockValue(home, 'imageUrl') || '/images/avatar.png',
+            hideCopyright: blockValue(footer, 'hideCopyright') === true,
+            footerText: blockValue(footer, 'text') || '',
+            assetsFavicon: blockValue(assets, 'favicon') || '/favicon.ico',
+            accent: accentMatch ? accentMatch[1].toLowerCase() : '#23b175',
+            socials, menu,
+        };
+    }
+
+    function tomlFindBlock(lines, header) {
+        const start = lines.findIndex((l) => l.trim() === header);
+        if (start < 0) return null;
+        let end = lines.length;
+        for (let i = start + 1; i < lines.length; i++) {
+            if (/^\s*\[/.test(lines[i])) { end = i; break; }
+        }
+        return [start, end];
+    }
+
+    function tomlSetKey(lines, header, key, valueText) {
+        const range = tomlFindBlock(lines, header);
+        if (!range) {
+            lines.push('', header, `  ${key} = ${valueText}`);
+            return;
+        }
+        const [start, end] = range;
+        const re = new RegExp('^(\\s*)' + key + '\\s*=');
+        for (let i = start + 1; i < end; i++) {
+            if (re.test(lines[i])) {
+                const indent = lines[i].match(/^(\s*)/)[1] || '  ';
+                lines[i] = `${indent}${key} = ${valueText}`;
+                return;
+            }
+        }
+        // 新插入的键沿用块内已有键的缩进
+        let indent = '  ';
+        for (let i = start + 1; i < end; i++) {
+            const im = lines[i].match(/^(\s+)[A-Za-z0-9_-]+\s*=/);
+            if (im) { indent = im[1]; break; }
+        }
+        lines.splice(start + 1, 0, `${indent}${key} = ${valueText}`);
+    }
+
+    function tomlRemoveKey(lines, header, key) {
+        const range = tomlFindBlock(lines, header);
+        if (!range) return;
+        const [start, end] = range;
+        const re = new RegExp('^\\s*' + key + '\\s*=');
+        for (let i = start + 1; i < end; i++) {
+            if (re.test(lines[i])) { lines.splice(i, 1); return; }
+        }
+    }
+
+    function tomlSetTopKey(lines, key, valueText) {
+        let firstSection = lines.findIndex((l) => /^\s*\[/.test(l));
+        if (firstSection < 0) firstSection = lines.length;
+        const re = new RegExp('^' + key + '\\s*=');
+        for (let i = 0; i < firstSection; i++) {
+            if (re.test(lines[i])) { lines[i] = `${key} = ${valueText}`; return; }
+        }
+        let idx = lines.findIndex((l) => /^title\s*=/.test(l));
+        idx = idx >= 0 ? idx + 1 : 0;
+        lines.splice(idx, 0, `${key} = ${valueText}`);
+    }
+
+    function tomlRemoveTopKey(lines, key) {
+        let firstSection = lines.findIndex((l) => /^\s*\[/.test(l));
+        if (firstSection < 0) firstSection = lines.length;
+        const re = new RegExp('^' + key + '\\s*=');
+        for (let i = 0; i < firstSection; i++) {
+            if (re.test(lines[i])) { lines.splice(i, 1); return; }
+        }
+    }
+
+    function tomlReplaceArrayBlocks(lines, header, newBlockLines) {
+        const first = lines.findIndex((l) => l.trim() === header);
+        for (;;) {
+            const range = tomlFindBlock(lines, header);
+            if (!range) break;
+            lines.splice(range[0], range[1] - range[0]);
+        }
+        if (!newBlockLines.length) return;
+        const idx = first < 0 ? lines.length : Math.min(first, lines.length);
+        lines.splice(idx, 0, ...newBlockLines);
+    }
+
+    function buildSiteToml(site) {
+        const lines = siteState.tomlRaw.split('\n');
+
+        // timeZone 原来写在文件末尾的 [[menu.main]] 后面，TOML 语义上会算进最后一个菜单项，挪到顶层
+        const tzIdx = lines.findIndex((l) => /^timeZone\s*=/.test(l));
+        if (tzIdx >= 0) {
+            const firstSection = lines.findIndex((l) => /^\s*\[/.test(l));
+            if (firstSection >= 0 && tzIdx > firstSection) {
+                const tzLine = lines[tzIdx];
+                lines.splice(tzIdx, 1);
+                const themeIdx = lines.findIndex((l) => /^theme\s*=/.test(l));
+                lines.splice(themeIdx >= 0 ? themeIdx + 1 : 0, 0, tzLine);
+            }
+        }
+
+        tomlSetTopKey(lines, 'title', JSON.stringify(site.title));
+        if (site.copyright) tomlSetTopKey(lines, 'copyright', JSON.stringify(site.copyright));
+        else tomlRemoveTopKey(lines, 'copyright');
+
+        tomlSetKey(lines, '[params]', 'description', JSON.stringify(site.description));
+        tomlSetKey(lines, '[params]', 'author', JSON.stringify(site.author));
+        tomlSetKey(lines, '[params]', 'defaultTheme', JSON.stringify(site.defaultTheme));
+
+        tomlSetKey(lines, '[pagination]', 'pagerSize', String(site.pagerSize));
+
+        tomlSetKey(lines, '[params.homeInfoParams]', 'Title', JSON.stringify(site.homeTitle));
+        tomlSetKey(lines, '[params.homeInfoParams]', 'imageUrl', JSON.stringify(site.imageUrl));
+        tomlSetKey(lines, '[params.homeInfoParams]', 'Content', JSON.stringify(site.homeBio));
+
+        tomlSetKey(lines, '[params.footer]', 'hideCopyright', site.hideCopyright ? 'true' : 'false');
+        if (site.footerText) tomlSetKey(lines, '[params.footer]', 'text', JSON.stringify(site.footerText));
+        else tomlRemoveKey(lines, '[params.footer]', 'text');
+
+        if (siteState.pendingFavicon) {
+            tomlSetKey(lines, '[params.assets]', 'favicon', '"/favicon.png"');
+            tomlSetKey(lines, '[params.assets]', 'favicon16', '"/favicon.png"');
+            tomlSetKey(lines, '[params.assets]', 'favicon32', '"/favicon.png"');
+        }
+
+        const socialLines = [];
+        if (site.socials.length) {
+            socialLines.push('');
+            site.socials.forEach((so) => {
+                socialLines.push('[[params.socialIcons]]');
+                socialLines.push(`  name = ${JSON.stringify(so.name)}`);
+                socialLines.push(`  url = ${JSON.stringify(so.url)}`);
+            });
+            socialLines.push('');
+        }
+        tomlReplaceArrayBlocks(lines, '[[params.socialIcons]]', socialLines);
+
+        const menuLines = [];
+        if (site.menu.length) {
+            site.menu.forEach((m, i) => {
+                menuLines.push('[[menu.main]]');
+                if (m.identifier) menuLines.push(`  identifier = ${JSON.stringify(m.identifier)}`);
+                menuLines.push(`  name = ${JSON.stringify(m.name)}`);
+                menuLines.push(`  url = ${JSON.stringify(m.url)}`);
+                menuLines.push(`  weight = ${(i + 1) * 10}`);
+            });
+        }
+        tomlReplaceArrayBlocks(lines, '[[menu.main]]', menuLines);
+
+        return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n*$/, '\n');
+    }
+
+    function hexToRgb(hex) {
+        let h = String(hex || '').replace('#', '');
+        if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+        if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+
+    function rgbToHex(r, g, b) {
+        return '#' + [r, g, b].map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+    }
+
+    function darkenHex(hex, ratio) {
+        const rgb = hexToRgb(hex);
+        if (!rgb) return hex;
+        return rgbToHex(rgb[0] * (1 - ratio), rgb[1] * (1 - ratio), rgb[2] * (1 - ratio));
+    }
+
+    function applyAccentToCss(css, accent) {
+        const strong = darkenHex(accent, 0.16);
+        return css
+            .replace(/(--accent:\s*)#[0-9a-fA-F]{3,8}/, `$1${accent}`)
+            .replace(/(--accent-strong:\s*)#[0-9a-fA-F]{3,8}/, `$1${strong}`);
+    }
+
+    function arrayBufferToBase64(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(bin);
+    }
+
+    async function imageFileToSquarePngBase64(file, size) {
+        const bitmap = await createImageBitmap(file);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const s = Math.min(bitmap.width, bitmap.height);
+        const sx = (bitmap.width - s) / 2;
+        const sy = (bitmap.height - s) / 2;
+        ctx.drawImage(bitmap, sx, sy, s, s, 0, 0, size, size);
+        const blob = await new Promise((resolve, reject) => {
+            canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('图片处理失败'))), 'image/png');
+        });
+        return arrayBufferToBase64(await blob.arrayBuffer());
+    }
+
+    // 用 Git Data API 一次性提交多个文件（hugo.toml + custom.css + 头像/图标）
+    // GitHub 的 ref 接口有短时缓存，连续提交时可能拿到旧提交号导致 422，这里重试几次
+    async function commitFiles(files, message) {
+        let lastErr = null;
+        for (let attempt = 0; attempt < 4; attempt++) {
+            try {
+                const ref = await gh(`/repos/${OWNER}/${REPO}/git/ref/heads/${BRANCH}?_=${Date.now()}-${attempt}`);
+                const parentSha = ref.object.sha;
+                const parent = await gh(`/repos/${OWNER}/${REPO}/git/commits/${parentSha}`);
+                const treeItems = [];
+                for (const f of files) {
+                    const blob = await gh(`/repos/${OWNER}/${REPO}/git/blobs`, {
+                        method: 'POST',
+                        body: { content: f.base64, encoding: 'base64' },
+                    });
+                    treeItems.push({ path: f.path, mode: '100644', type: 'blob', sha: blob.sha });
+                }
+                const tree = await gh(`/repos/${OWNER}/${REPO}/git/trees`, {
+                    method: 'POST',
+                    body: { base_tree: parent.tree.sha, tree: treeItems },
+                });
+                const commit = await gh(`/repos/${OWNER}/${REPO}/git/commits`, {
+                    method: 'POST',
+                    body: { message, tree: tree.sha, parents: [parentSha] },
+                });
+                await gh(`/repos/${OWNER}/${REPO}/git/refs/heads/${BRANCH}`, {
+                    method: 'PATCH',
+                    body: { sha: commit.sha },
+                });
+                return commit.sha;
+            } catch (e) {
+                lastErr = e;
+                if (e && (e.status === 422 || e.status === 409)) {
+                    await new Promise((r) => setTimeout(r, 900));
+                    continue;
+                }
+                throw e;
+            }
+        }
+        throw lastErr;
+    }
+
+    function socialRowEl(item) {
+        const div = document.createElement('div');
+        div.className = 'row-item';
+        const sel = document.createElement('select');
+        sel.className = 'social-icon';
+        const icons = SOCIAL_ICONS.slice();
+        if (item.name && !icons.includes(item.name)) icons.unshift(item.name);
+        icons.forEach((n) => {
+            const opt = document.createElement('option');
+            opt.value = n;
+            opt.textContent = n;
+            if (n === item.name) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'social-url';
+        inp.placeholder = 'https://...';
+        inp.value = item.url || '';
+        inp.spellcheck = false;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-danger-ghost';
+        del.textContent = '删除';
+        del.addEventListener('click', () => div.remove());
+        div.append(sel, inp, del);
+        return div;
+    }
+
+    function menuRowEl(item) {
+        const div = document.createElement('div');
+        div.className = 'row-item';
+        div.dataset.identifier = item.identifier || '';
+        const name = document.createElement('input');
+        name.type = 'text';
+        name.className = 'menu-name';
+        name.placeholder = '名称（如 相册）';
+        name.value = item.name || '';
+        const url = document.createElement('input');
+        url.type = 'text';
+        url.className = 'menu-url';
+        url.placeholder = '链接（站内如 /archives/，站外 https://...）';
+        url.value = item.url || '';
+        url.spellcheck = false;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-danger-ghost';
+        del.textContent = '删除';
+        del.addEventListener('click', () => div.remove());
+        div.append(name, url, del);
+        return div;
+    }
+
+    function setSiteStatus(text, cls) {
+        const el = $('siteStatus');
+        el.textContent = text || '';
+        el.className = 'save-status' + (cls ? ' ' + cls : '');
+    }
+
+    function fillSiteForm(site) {
+        $('sTitle').value = site.title || '';
+        $('sAuthor').value = site.author || '';
+        $('sDescription').value = site.description || '';
+        $('sTheme').value = ['auto', 'light', 'dark'].includes(site.defaultTheme) ? site.defaultTheme : 'auto';
+        $('sPager').value = site.pagerSize || 10;
+        $('sHomeTitle').value = site.homeTitle || '';
+        $('sAvatarUrl').value = site.imageUrl || '';
+        $('sHomeBio').value = site.homeBio || '';
+        const accent = /^#[0-9a-fA-F]{6}$/.test(site.accent) ? site.accent : '#23b175';
+        $('sAccent').value = accent;
+        $('sAccentColor').value = accent;
+        $('sCopyright').value = site.copyright || '';
+        $('sFooterText').value = site.footerText || '';
+        $('sHideCopyright').checked = !!site.hideCopyright;
+        $('avatarPreview').src = siteState.pendingAvatarPreview || `${SITE}/images/avatar.png?t=${Date.now()}`;
+        $('faviconPreview').src = `${SITE}${site.assetsFavicon || '/favicon.ico'}?t=${Date.now()}`;
+        const sl = $('socialList');
+        sl.innerHTML = '';
+        (site.socials || []).forEach((so) => sl.appendChild(socialRowEl(so)));
+        const ml = $('menuList');
+        ml.innerHTML = '';
+        (site.menu || []).forEach((m) => ml.appendChild(menuRowEl(m)));
+    }
+
+    function readSiteForm() {
+        const socials = Array.from(document.querySelectorAll('#socialList .row-item')).map((row) => ({
+            name: row.querySelector('.social-icon').value,
+            url: row.querySelector('.social-url').value.trim(),
+        })).filter((so) => so.url);
+        const menu = Array.from(document.querySelectorAll('#menuList .row-item')).map((row) => ({
+            identifier: row.dataset.identifier || '',
+            name: row.querySelector('.menu-name').value.trim(),
+            url: row.querySelector('.menu-url').value.trim(),
+        })).filter((m) => m.name && m.url);
+        return {
+            title: $('sTitle').value.trim(),
+            copyright: $('sCopyright').value.trim(),
+            description: $('sDescription').value.trim(),
+            author: $('sAuthor').value.trim(),
+            defaultTheme: $('sTheme').value,
+            pagerSize: Math.max(1, parseInt($('sPager').value, 10) || 10),
+            homeTitle: $('sHomeTitle').value.trim(),
+            homeBio: $('sHomeBio').value.trim(),
+            imageUrl: $('sAvatarUrl').value.trim() || '/images/avatar.png',
+            hideCopyright: $('sHideCopyright').checked,
+            footerText: $('sFooterText').value.trim(),
+            assetsFavicon: (siteState.site && siteState.site.assetsFavicon) || '/favicon.ico',
+            accent: $('sAccent').value.trim().toLowerCase(),
+            socials, menu,
+        };
+    }
+
+    async function loadSiteSettings(force) {
+        if (siteState.loaded && !force) {
+            fillSiteForm(siteState.site);
+            return;
+        }
+        setSiteStatus('正在读取站点配置…');
+        try {
+            const bust = `?ref=${BRANCH}&_=${Date.now()}`;
+            const [tomlC, cssC] = await Promise.all([
+                gh(`/repos/${OWNER}/${REPO}/contents/${TOML_PATH}${bust}`),
+                gh(`/repos/${OWNER}/${REPO}/contents/${CSS_PATH}${bust}`),
+            ]);
+            siteState.tomlRaw = b64decode(tomlC.content);
+            siteState.cssRaw = b64decode(cssC.content);
+            siteState.site = parseSiteConfig(siteState.tomlRaw, siteState.cssRaw);
+            siteState.pendingAvatar = null;
+            siteState.pendingFavicon = null;
+            siteState.pendingAvatarPreview = '';
+            siteState.loaded = true;
+            fillSiteForm(siteState.site);
+            setSiteStatus('');
+        } catch (e) {
+            setSiteStatus('读取失败：' + friendlyError(e), 'err');
+        }
+    }
+
+    async function saveSiteSettings() {
+        const site = readSiteForm();
+        if (!site.title) { setSiteStatus('请填写站点标题', 'err'); return; }
+        if (!site.homeTitle) { setSiteStatus('请填写首页大标题', 'err'); return; }
+        if (!/^#[0-9a-fA-F]{6}$/.test(site.accent)) { setSiteStatus('强调色格式应为 #RRGGBB，例如 #23B175', 'err'); return; }
+        if (siteState.pendingAvatar) site.imageUrl = '/images/avatar.png';
+        if (siteState.pendingFavicon) site.assetsFavicon = '/favicon.png';
+        const btn = $('btnSaveSite');
+        btn.disabled = true;
+        setSiteStatus('正在提交到 GitHub…');
+        try {
+            const newToml = buildSiteToml(site);
+            const newCss = applyAccentToCss(siteState.cssRaw, site.accent);
+            const files = [];
+            if (newToml !== siteState.tomlRaw) files.push({ path: TOML_PATH, base64: b64encode(newToml) });
+            if (newCss !== siteState.cssRaw) files.push({ path: CSS_PATH, base64: b64encode(newCss) });
+            if (siteState.pendingAvatar) files.push({ path: 'static/images/avatar.png', base64: siteState.pendingAvatar });
+            if (siteState.pendingFavicon) files.push({ path: 'static/favicon.png', base64: siteState.pendingFavicon });
+            if (!files.length) {
+                setSiteStatus('没有修改需要保存');
+                btn.disabled = false;
+                return;
+            }
+            await commitFiles(files, `后台更新站点设置：${site.title}`);
+            siteState.tomlRaw = newToml;
+            siteState.cssRaw = newCss;
+            siteState.site = site;
+            siteState.pendingAvatar = null;
+            siteState.pendingFavicon = null;
+            fillSiteForm(site);
+            setSiteStatus('✓ 已保存到仓库，约 1 分钟后自动部署上线。', 'ok');
+            toast('站点设置已保存，等待自动部署');
+        } catch (e) {
+            setSiteStatus('保存失败：' + friendlyError(e), 'err');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function openSiteTab() {
+        showView('settings');
+        loadSiteSettings(false);
+    }
+
+    // ---------------------------------------------------------------
     // 设置弹窗
     // ---------------------------------------------------------------
     function openSettings() {
@@ -607,6 +1121,7 @@
         $('btnLogout').addEventListener('click', () => {
             localStorage.removeItem(GH_TOKEN_KEY);
             state.ghToken = '';
+            siteState.loaded = false;
             $('gateToken').value = '';
             showView('gate');
         });
@@ -651,6 +1166,64 @@
                 ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(en);
                 ta.selectionStart = ta.selectionEnd = s + 2;
             }
+        });
+
+        // 标签页
+        $('tabPosts').addEventListener('click', () => { showView('list'); });
+        $('tabSite').addEventListener('click', openSiteTab);
+
+        // 站点设置
+        $('btnReloadSite').addEventListener('click', () => loadSiteSettings(true));
+        $('btnResetSite').addEventListener('click', () => {
+            if (siteState.site) {
+                siteState.pendingAvatar = null;
+                siteState.pendingFavicon = null;
+                siteState.pendingAvatarPreview = '';
+                fillSiteForm(siteState.site);
+            }
+            setSiteStatus('');
+        });
+        $('btnSaveSite').addEventListener('click', saveSiteSettings);
+        $('btnAddSocial').addEventListener('click', () => $('socialList').appendChild(socialRowEl({ name: 'github', url: '' })));
+        $('btnAddMenu').addEventListener('click', () => $('menuList').appendChild(menuRowEl({ name: '', url: '' })));
+        $('sAccentColor').addEventListener('input', () => { $('sAccent').value = $('sAccentColor').value; });
+        $('sAccent').addEventListener('input', () => {
+            const v = $('sAccent').value.trim();
+            if (/^#[0-9a-fA-F]{6}$/.test(v)) $('sAccentColor').value = v.toLowerCase();
+        });
+        $('btnResetAccent').addEventListener('click', () => {
+            $('sAccent').value = '#23B175';
+            $('sAccentColor').value = '#23b175';
+        });
+        $('btnUploadAvatar').addEventListener('click', () => $('avatarFile').click());
+        $('avatarFile').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                const b64 = await imageFileToSquarePngBase64(file, 256);
+                siteState.pendingAvatar = b64;
+                siteState.pendingAvatarPreview = URL.createObjectURL(file);
+                $('avatarPreview').src = siteState.pendingAvatarPreview;
+                $('sAvatarUrl').value = '/images/avatar.png';
+                toast('新头像已就绪，点「保存站点设置」后生效');
+            } catch (err) {
+                toast('头像处理失败：' + (err.message || err));
+            }
+            e.target.value = '';
+        });
+        $('btnUploadFavicon').addEventListener('click', () => $('faviconFile').click());
+        $('faviconFile').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                const b64 = await imageFileToSquarePngBase64(file, 64);
+                siteState.pendingFavicon = b64;
+                $('faviconPreview').src = URL.createObjectURL(file);
+                toast('新站点图标已就绪，点「保存站点设置」后生效');
+            } catch (err) {
+                toast('图标处理失败：' + (err.message || err));
+            }
+            e.target.value = '';
         });
 
         // 设置弹窗
