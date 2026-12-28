@@ -1,0 +1,85 @@
+/* 沿用旧站（Hexo Puma 主题）的绿色主色 #23B175，整体保持白底黑字的简洁风格 */
+:root {
+    --accent: #23B175;
+    --accent-strong: #1a8f5c;
+}
+
+/* 导航悬停 / 当前页 */
+#menu a:hover,
+#menu .active {
+    color: var(--accent);
+}
+
+.logo a:hover,
+.logo-switches a:hover {
+    color: var(--accent);
+}
+
+/* 文章列表标题悬停 */
+.post-entry .entry-header h2:hover {
+    color: var(--accent);
+}
+
+/* 正文链接 */
+.post-content a {
+    color: var(--accent);
+}
+
+.post-content a:hover {
+    color: var(--accent-strong);
+}
+
+/* 标签 */
+.post-tags a:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.terms-tags a:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+/* 上一篇 / 下一篇、分页、返回顶部 */
+.paginav a:hover {
+    color: var(--accent);
+}
+
+.pagination a:hover {
+    color: var(--accent);
+}
+
+.top-link:hover {
+    color: var(--accent);
+}
+
+/* 首页信息块：对应旧站 banner 的站名 + 副标题 */
+.home-info {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(35, 177, 117, 0.22), transparent 55%),
+        radial-gradient(circle at 85% 80%, rgba(35, 177, 117, 0.14), transparent 55%),
+        var(--entry);
+}
+
+.home-info .entry-header h1 {
+    letter-spacing: 0.04em;
+}
+
+.home-info .entry-content {
+    color: var(--secondary);
+}
+
+/* 文章列表封面圆角，更接近旧站卡片感 */
+.post-entry .entry-cover {
+    border-radius: var(--radius);
+}
+
+/* 页脚格言 */
+.footer {
+    line-height: 1.7;
+}

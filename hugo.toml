@@ -1,0 +1,95 @@
+baseURL = "https://necker14.github.io/"
+title = "Kevin的自留地"
+locale = "zh-CN"
+defaultContentLanguage = "zh"
+theme = "PaperMod"
+
+enableRobotsTXT = true
+buildDrafts = false
+enableEmoji = true
+hasCJKLanguage = true
+# 旧站文章地址是 /post/<slug>/，保持一致，老链接不失效
+[permalinks]
+  posts = "/post/:slug/"
+
+[pagination]
+  pagerSize = 10
+  path = "page"
+
+[taxonomies]
+  tag = "tags"
+
+[outputs]
+  home = ["HTML", "RSS"]
+
+[params]
+  env = "production"
+  defaultTheme = "auto"
+  description = "一个人该想什么该讲什么？"
+  author = "Kevin"
+  DateFormat = "2006-01-02"
+
+  ShowReadingTime = true
+  ShowShareButtons = false
+  ShowPostNavLinks = true
+  ShowBreadCrumbs = false
+  ShowCodeCopyButtons = true
+  ShowRssButtonInSectionTermList = true
+  ShowFullTextinRSS = true
+  ShowWordCount = false
+  ShowAllPagesInArchive = true
+  UseHugoToc = true
+  hideFooter = false
+
+  [params.assets]
+    favicon = "/favicon.ico"
+    favicon16 = "/favicon.ico"
+    favicon32 = "/favicon.ico"
+    apple_touch_icon = "/images/avatar.png"
+
+  # 封面图托管在自建图床（外链），不做本地图片处理
+  [params.cover]
+    responsiveImages = false
+    linkFullImages = true
+
+  # 对应旧站首页 banner：站名 + 副标题
+  [params.homeInfoParams]
+    Title = "Kevin的自留地"
+    Content = "某人的博客\n\n梦想 | 现实 | 学习 | 唠叨"
+
+  [[params.socialIcons]]
+    name = "github"
+    url = "https://github.com/necker14"
+  [[params.socialIcons]]
+    name = "zhihu"
+    url = "https://www.zhihu.com/people/liu-yihan-11"
+  [[params.socialIcons]]
+    name = "telegram"
+    url = "https://t.me/SunAiLiu"
+
+  [params.footer]
+    text = "轻易听信别人告诉你的，让禁忌阻碍你的视野，给自己定下条条框框，过约定俗成的生活，这叫做二手生活。我希望我的“自我”永远“滋滋”地响，翻腾不休，就像火炭上的一滴糖。"
+
+# 导航：与旧站一致（首页 / 归档 / 标签 / 关于）
+[[menu.main]]
+  identifier = "home"
+  name = "首页"
+  url = "/"
+  weight = 10
+[[menu.main]]
+  identifier = "archives"
+  name = "归档"
+  url = "/archives/"
+  weight = 20
+[[menu.main]]
+  identifier = "tags"
+  name = "标签"
+  url = "/tags/"
+  weight = 30
+[[menu.main]]
+  identifier = "about"
+  name = "关于"
+  url = "/post/about/"
+  weight = 40
+# 中文环境时区（front matter 日期不带时区时按此解析）
+timeZone = "Asia/Shanghai"
