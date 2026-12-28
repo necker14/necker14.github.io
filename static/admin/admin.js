@@ -664,7 +664,7 @@
             hideCopyright: blockValue(footer, 'hideCopyright') === true,
             footerText: blockValue(footer, 'text') || '',
             assetsFavicon: blockValue(assets, 'favicon') || '/favicon.ico',
-            accent: accentMatch ? accentMatch[1].toLowerCase() : '#23b175',
+            accent: accentMatch ? accentMatch[1] : '#23B175',
             socials, menu,
         };
     }
@@ -1011,7 +1011,7 @@
             hideCopyright: $('sHideCopyright').checked,
             footerText: $('sFooterText').value.trim(),
             assetsFavicon: (siteState.site && siteState.site.assetsFavicon) || '/favicon.ico',
-            accent: $('sAccent').value.trim().toLowerCase(),
+            accent: $('sAccent').value.trim(),
             socials, menu,
         };
     }
