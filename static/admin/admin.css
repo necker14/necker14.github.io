@@ -334,7 +334,6 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 }
 
 .toolbar-label { font-size: 13.5px; font-weight: 600; color: #374151; }
-.toolbar-actions { display: flex; gap: 8px; }
 
 #fBody {
     min-height: 460px;
@@ -709,8 +708,6 @@ select:focus {
     gap: 12px;
     min-width: 0;
 }
-
-.toolbar-actions .btn { padding: 7px 12px; font-size: 13.5px; }
 
 .segmented {
     display: inline-flex;

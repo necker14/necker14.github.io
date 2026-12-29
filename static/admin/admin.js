@@ -414,16 +414,6 @@
         $('btnModeMd').classList.toggle('active', target === 'markdown');
     }
 
-    function insertImageIntoEditor(url, alt) {
-        const editor = ensureEditor();
-        const safeAlt = String(alt || '图片').replace(/[\[\]]/g, '');
-        if (editor.isMarkdownMode()) {
-            editor.replaceSelection(`![${safeAlt}](${url})`);
-        } else {
-            editor.exec('addImage', { imageUrl: url, altText: safeAlt });
-        }
-    }
-
     // 把富文本 HTML 转成标准 Markdown（段落之间保留空行，Hugo 渲染才不会把两段并成一段）
     let mdConverter = null;
     function markdownToHtml(md) {
@@ -786,33 +776,6 @@
             toast(uploadSummary([up], '图片已上传并插入正文'));
         } catch (e) {
             toast('图片上传失败：' + (e.message || e));
-        }
-    }
-
-    async function handleBodyUpload(fileList) {
-        const files = Array.from(fileList || []);
-        if (!files.length) return;
-        let editor;
-        try { editor = ensureEditor(); } catch (e) { toast(e.message || '编辑器未就绪'); return; }
-        const btn = $('btnUploadBody');
-        btn.disabled = true;
-        const ups = [];
-        try {
-            for (let i = 0; i < files.length; i++) {
-                btn.textContent = `上传中 ${i + 1}/${files.length}…`;
-                const up = await uploadImage(files[i]);
-                ups.push(up);
-                const alt = files[i].name.replace(/\.[^.]+$/, '');
-                editor.focus();
-                insertImageIntoEditor(up.url, alt);
-            }
-            toast(uploadSummary(ups, `已上传 ${ups.length} 张图片并插入正文`));
-        } catch (e) {
-            toast(e.message || '上传失败');
-        } finally {
-            btn.disabled = false;
-            btn.textContent = '插入图片';
-            $('bodyFiles').value = '';
         }
     }
 
@@ -1412,8 +1375,6 @@
         $('btnSave').addEventListener('click', saveCurrent);
         $('btnModeRich').addEventListener('click', () => setEditorMode('wysiwyg'));
         $('btnModeMd').addEventListener('click', () => setEditorMode('markdown'));
-        $('btnUploadBody').addEventListener('click', () => $('bodyFiles').click());
-        $('bodyFiles').addEventListener('change', (e) => handleBodyUpload(e.target.files));
         $('btnUploadCover').addEventListener('click', () => $('coverFile').click());
         $('coverFile').addEventListener('change', (e) => handleCoverUpload(e.target.files[0]));
         $('btnClearCover').addEventListener('click', () => {
