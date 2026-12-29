@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex,nofollow">
     <title>管理后台 · Kevin的自留地</title>
     <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/admin/vendor/toastui/toastui-editor.min.css">
     <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body>
@@ -67,65 +68,75 @@
 
     <!-- 3. 编辑器 -->
     <section id="editorView" hidden>
-        <div class="editor-head">
-            <button class="btn btn-ghost" id="btnBack">← 返回列表</button>
+        <div class="editor-topbar">
+            <button class="btn btn-ghost" id="btnBack">← 返回文章列表</button>
             <div class="editor-head-title" id="editorModeLabel">编辑文章</div>
         </div>
 
-        <div class="card">
-            <div class="row row-2">
-                <div class="field">
-                    <label for="fTitle">标题</label>
-                    <input type="text" id="fTitle" placeholder="文章标题">
+        <div class="editor-layout">
+            <div class="editor-main">
+                <div class="card title-card">
+                    <input type="text" id="fTitle" class="title-input" placeholder="输入文章标题…" maxlength="120">
                 </div>
-                <div class="field">
-                    <label for="fSlug">链接名 slug <span class="hint">文章地址：/post/&lt;slug&gt;/</span></label>
-                    <input type="text" id="fSlug" placeholder="例如 wo-de-wen-zhang" spellcheck="false" autocapitalize="off">
-                </div>
-            </div>
-            <div class="row row-3">
-                <div class="field">
-                    <label for="fDate">日期</label>
-                    <input type="date" id="fDate">
-                </div>
-                <div class="field">
-                    <label for="fTags">标签 <span class="hint">用逗号分隔，如：杂文, 生活</span></label>
-                    <input type="text" id="fTags" placeholder="标签1, 标签2">
-                </div>
-                <div class="field field-check">
-                    <label for="fDraft">状态</label>
-                    <label class="check-label"><input type="checkbox" id="fDraft"> 存为草稿（不公开发布）</label>
+
+                <div class="card editor-body-card">
+                    <div class="editor-toolbar">
+                        <div class="editor-toolbar-left">
+                            <span class="toolbar-label">正文</span>
+                            <div class="segmented" id="modeSwitch">
+                                <button type="button" class="seg-btn active" id="btnModeRich">富文本</button>
+                                <button type="button" class="seg-btn" id="btnModeMd">Markdown 源码</button>
+                            </div>
+                        </div>
+                        <div class="toolbar-actions">
+                            <button class="btn" id="btnUploadBody" type="button">插入图片</button>
+                            <input type="file" id="bodyFiles" accept="image/*" multiple hidden>
+                        </div>
+                    </div>
+                    <div id="richEditor"></div>
                 </div>
             </div>
-            <div class="row row-cover">
-                <div class="field">
-                    <label for="fCover">封面图 URL <span class="hint">留空则文章不显示封面</span></label>
+
+            <aside class="editor-side">
+                <div class="card side-card">
+                    <h3 class="side-title">发布设置</h3>
+                    <div class="field">
+                        <label for="fSlug">链接名 slug <span class="hint">/post/&lt;slug&gt;/</span></label>
+                        <input type="text" id="fSlug" placeholder="例如 wo-de-wen-zhang" spellcheck="false" autocapitalize="off">
+                    </div>
+                    <div class="field">
+                        <label for="fDate">发布日期</label>
+                        <input type="date" id="fDate">
+                    </div>
+                    <label class="check-label draft-toggle"><input type="checkbox" id="fDraft"> 存为草稿（不公开发布）</label>
+                </div>
+
+                <div class="card side-card">
+                    <h3 class="side-title">标签</h3>
+                    <div class="tag-selected" id="tagSelected"></div>
+                    <input type="text" id="fTagInput" class="tag-input" placeholder="输入新标签，回车添加" autocomplete="off">
+                    <div class="tag-suggest-head">已有标签 <span class="hint">点一下添加 / 取消</span></div>
+                    <div class="tag-suggest" id="tagSuggest"></div>
+                </div>
+
+                <div class="card side-card">
+                    <h3 class="side-title">封面图</h3>
+                    <div class="cover-preview side" id="coverPreview" hidden><img alt="封面预览"></div>
                     <div class="input-with-btn">
-                        <input type="text" id="fCover" placeholder="https://cloudflare-imgbed-dxo.pages.dev/file/blog/…" spellcheck="false">
                         <button class="btn" id="btnUploadCover" type="button">上传封面</button>
                         <button class="btn btn-ghost" id="btnClearCover" type="button">清空</button>
                     </div>
                     <input type="file" id="coverFile" accept="image/*" hidden>
-                    <div class="cover-preview" id="coverPreview" hidden><img alt="封面预览"></div>
+                    <div class="field">
+                        <label for="fCover">图片地址</label>
+                        <input type="text" id="fCover" placeholder="https://cloudflare-imgbed-dxo.pages.dev/file/blog/…" spellcheck="false">
+                    </div>
+                    <div class="field">
+                        <label for="fCoverAlt">封面描述 alt</label>
+                        <input type="text" id="fCoverAlt" placeholder="默认与标题相同">
+                    </div>
                 </div>
-                <div class="field">
-                    <label for="fCoverAlt">封面描述 alt</label>
-                    <input type="text" id="fCoverAlt" placeholder="默认与标题相同">
-                </div>
-            </div>
-        </div>
-
-        <div class="card editor-body-card">
-            <div class="editor-toolbar">
-                <span class="toolbar-label">正文（Markdown）</span>
-                <div class="toolbar-actions">
-                    <button class="btn" id="btnUploadBody" type="button">上传图片</button>
-                    <button class="btn" id="btnPreview" type="button">预览</button>
-                </div>
-                <input type="file" id="bodyFiles" accept="image/*" multiple hidden>
-            </div>
-            <textarea id="fBody" spellcheck="false" placeholder="用 Markdown 写正文，图片可以点「上传图片」自动传到你的图床并插入链接"></textarea>
-            <div id="previewPane" class="md-preview" hidden></div>
+            </aside>
         </div>
 
         <div class="editor-foot">
@@ -315,6 +326,10 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<script src="/admin/vendor/toastui/toastui-editor.min.js"></script>
+<script src="/admin/vendor/toastui/i18n-zh-cn.js"></script>
+<script src="/admin/vendor/turndown/turndown.js"></script>
+<script src="/admin/vendor/turndown/turndown-plugin-gfm.js"></script>
 <script src="/admin/marked.min.js"></script>
 <script src="/admin/admin.js"></script>
 </body>

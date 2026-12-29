@@ -17,7 +17,10 @@
     const state = {
         ghToken: localStorage.getItem(GH_TOKEN_KEY) || '',
         posts: [],
-        current: null, // 正在编辑的文章
+        allTags: [],      // [{name, count}] 仓库现有标签，供文章编辑器点选
+        editorTags: [],   // 当前文章已选标签
+        loadedMd: '',     // 打开文章时编辑器里的 Markdown 快照（未改动时不重写正文）
+        current: null,    // 正在编辑的文章
     };
 
     // ---------------------------------------------------------------
@@ -293,6 +296,7 @@
             const valid = posts.filter(Boolean);
             valid.sort((a, b) => String(b.date).localeCompare(String(a.date)));
             state.posts = valid;
+            buildTagIndex(valid);
             renderList();
         } catch (e) {
             if (e && e.status === 401) {
@@ -345,10 +349,131 @@
         return state.posts.find((p) => p.fileName === fileName);
     }
 
+    function buildTagIndex(posts) {
+        const counts = new Map();
+        posts.forEach((p) => (p.tags || []).forEach((raw) => {
+            const t = String(raw || '').trim();
+            if (t) counts.set(t, (counts.get(t) || 0) + 1);
+        }));
+        state.allTags = Array.from(counts.entries())
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh'));
+    }
+
     // ---------------------------------------------------------------
-    // 编辑器
+    // 编辑器（Toast UI 富文本 / Markdown 源码）
     // ---------------------------------------------------------------
     let editingRaw = ''; // 当前编辑的原始内容（用于取 sha 等）
+    let toastEditor = null;
+    let editorMode = 'wysiwyg';
+
+    function ensureEditor() {
+        if (toastEditor) return toastEditor;
+        if (!window.toastui || !window.toastui.Editor) {
+            throw new Error('富文本编辑器脚本没有加载成功，请强制刷新页面重试');
+        }
+        try { window.toastui.Editor.setLanguage('zh-CN'); } catch (e) { /* ignore */ }
+        toastEditor = new window.toastui.Editor({
+            el: $('richEditor'),
+            height: '620px',
+            initialEditType: 'wysiwyg',
+            previewStyle: 'vertical',
+            language: 'zh-CN',
+            initialValue: '',
+            placeholder: '开始写正文吧…支持标题、列表、引用、代码块、表格；图片可以直接粘贴或拖进来，会自动上传到你的图床。',
+            toolbarItems: [
+                ['heading', 'bold', 'italic', 'strike'],
+                ['quote', 'ul', 'ol', 'task'],
+                ['table', 'image', 'link'],
+                ['codeblock'],
+            ],
+            hooks: {
+                addImageBlobHook: (blob, callback) => { handleEditorBlobUpload(blob, callback); },
+            },
+        });
+        return toastEditor;
+    }
+
+    function setEditorMode(mode) {
+        const editor = ensureEditor();
+        const target = mode === 'markdown' ? 'markdown' : 'wysiwyg';
+        const wasMd = editor.isMarkdownMode();
+        if (target === 'markdown' && !wasMd) {
+            // Toast UI 自带的 WYSIWYG→Markdown 会把相邻段落写成单换行，这里用 Turndown 转成标准 Markdown（段落间空一行）
+            const normalized = wysiwygMarkdown();
+            editor.changeMode('markdown');
+            editor.setMarkdown(normalized, false);
+        } else if (target === 'wysiwyg' && wasMd) {
+            // 用 marked 解析 Markdown 再灌进富文本，保留两空格硬换行、嵌套强调等旧式写法
+            const md = editor.getMarkdown();
+            editor.changeMode('wysiwyg');
+            editor.setHTML(markdownToHtml(md), false);
+        }
+        editorMode = target;
+        $('btnModeRich').classList.toggle('active', target === 'wysiwyg');
+        $('btnModeMd').classList.toggle('active', target === 'markdown');
+    }
+
+    function insertImageIntoEditor(url, alt) {
+        const editor = ensureEditor();
+        const safeAlt = String(alt || '图片').replace(/[\[\]]/g, '');
+        if (editor.isMarkdownMode()) {
+            editor.replaceSelection(`![${safeAlt}](${url})`);
+        } else {
+            editor.exec('addImage', { imageUrl: url, altText: safeAlt });
+        }
+    }
+
+    // 把富文本 HTML 转成标准 Markdown（段落之间保留空行，Hugo 渲染才不会把两段并成一段）
+    let mdConverter = null;
+    function markdownToHtml(md) {
+        if (window.marked && window.marked.parse) {
+            try { return window.marked.parse(String(md || ''), { gfm: true, breaks: false }); } catch (e) { /* fallback */ }
+        }
+        return esc(String(md || '')).replace(/\n/g, '<br>');
+    }
+    function htmlToMarkdown(html) {
+        if (!window.TurndownService) return null;
+        if (!mdConverter) {
+            mdConverter = new window.TurndownService({
+                headingStyle: 'atx',
+                hr: '***',
+                bulletListMarker: '-',
+                codeBlockStyle: 'fenced',
+                fence: '```',
+                emDelimiter: '*',
+                strongDelimiter: '**',
+                linkStyle: 'inlined',
+                br: '  \n',
+            });
+            if (window.turndownPluginGfm && window.turndownPluginGfm.gfm) mdConverter.use(window.turndownPluginGfm.gfm);
+        }
+        // Toast UI 在段落之间会放一个空段落来撑出间距；先去掉这些空段落，Turndown 会按标准 Markdown 输出空行分隔段落
+        const box = document.createElement('div');
+        box.innerHTML = html || '';
+        box.querySelectorAll('p').forEach((p) => {
+            if (!p.textContent.trim() && !p.querySelector('img, video, iframe, hr')) p.remove();
+        });
+        return mdConverter.turndown(box.innerHTML);
+    }
+
+    function wysiwygMarkdown() {
+        const editor = ensureEditor();
+        const converted = htmlToMarkdown(editor.getHTML());
+        const md = converted == null ? editor.getMarkdown() : converted;
+        return md.replace(/^\n+/, '').replace(/\n+$/, '');
+    }
+
+    // 把编辑器里的 Markdown 同步到页面标题等；未改动正文时直接返回原文，避免往返转换改写原稿
+    function currentBodyMarkdown() {
+        if (!toastEditor) return (state.current && state.current.body) || '';
+        const md = toastEditor.isMarkdownMode() ? toastEditor.getMarkdown() : wysiwygMarkdown();
+        const cleaned = md.replace(/\n+$/, '');
+        if (state.current && !state.current.isNew && state.loadedMd && cleaned === state.loadedMd) {
+            return state.current.body || '';
+        }
+        return cleaned;
+    }
 
     function openEditor(post, isNew) {
         state.current = post;
@@ -356,15 +481,82 @@
         $('fTitle').value = post.title || '';
         $('fSlug').value = post.slug || '';
         $('fDate').value = post.date || todayStr();
-        $('fTags').value = (post.tags || []).join(', ');
+        state.editorTags = normalizeTags(post.tags);
+        $('fTagInput').value = '';
         $('fDraft').checked = !!post.draft;
         $('fCover').value = (post.cover && post.cover.image) || '';
         $('fCoverAlt').value = (post.cover && post.cover.alt) || '';
-        $('fBody').value = post.body || '';
         updateCoverPreview();
-        setPreview(false);
         setSaveStatus('');
         showView('editor');
+
+        let editor;
+        try {
+            editor = ensureEditor();
+        } catch (e) {
+            toast(e.message || '编辑器加载失败');
+            return;
+        }
+        setEditorMode('wysiwyg');
+        // 不用 Toast UI 自带的 Markdown 解析：它会吞掉行尾两空格的硬换行；改用 marked 解析后灌入 HTML
+        editor.setHTML(markdownToHtml(post.body || ''), false);
+        state.loadedMd = wysiwygMarkdown();
+        renderTagPicker();
+    }
+
+    // ---------------------------------------------------------------
+    // 标签选择器
+    // ---------------------------------------------------------------
+    function normalizeTags(list) {
+        const seen = new Set();
+        const out = [];
+        (list || []).forEach((raw) => {
+            const t = String(raw || '').trim().replace(/^#+/, '');
+            if (t && !seen.has(t)) { seen.add(t); out.push(t); }
+        });
+        return out;
+    }
+
+    function addTag(raw) {
+        const name = String(raw || '').trim().replace(/^#+/, '').replace(/[,，]/g, '').trim();
+        if (!name) return;
+        if (!state.editorTags.includes(name)) state.editorTags.push(name);
+        $('fTagInput').value = '';
+        renderTagPicker();
+    }
+
+    function removeTag(name) {
+        state.editorTags = state.editorTags.filter((t) => t !== name);
+        renderTagPicker();
+    }
+
+    function toggleTag(name) {
+        if (state.editorTags.includes(name)) removeTag(name);
+        else addTag(name);
+    }
+
+    function renderTagPicker() {
+        const selectedEl = $('tagSelected');
+        const suggestEl = $('tagSuggest');
+        if (!selectedEl || !suggestEl) return;
+        const selected = state.editorTags;
+        selectedEl.innerHTML = selected.length
+            ? selected.map((t) => `<span class="tag-chip selected">${esc(t)}<button type="button" class="tag-chip-x" data-remove="${esc(t)}" title="移除">×</button></span>`).join('')
+            : '<span class="tag-empty">还没有标签，点下面的已有标签或输入新标签</span>';
+
+        const rawQ = $('fTagInput').value.trim();
+        const q = rawQ.toLowerCase();
+        const filtered = state.allTags.filter(({ name }) => !q || name.toLowerCase().includes(q));
+        let html = '';
+        if (rawQ && !state.allTags.some(({ name }) => name === rawQ) && !selected.includes(rawQ)) {
+            html += `<button type="button" class="tag-option create" data-add="${esc(rawQ)}">＋ 新建标签「${esc(rawQ)}」</button>`;
+        }
+        html += filtered.map(({ name, count }) => {
+            const on = selected.includes(name);
+            return `<button type="button" class="tag-option${on ? ' active' : ''}" data-toggle="${esc(name)}"><span>${esc(name)}</span><span class="tag-count">${count}</span></button>`;
+        }).join('');
+        if (!filtered.length && !rawQ) html = '<span class="tag-empty">仓库里还没有标签</span>';
+        suggestEl.innerHTML = html;
     }
 
     function newPost() {
@@ -382,7 +574,7 @@
     }
 
     function readForm() {
-        const tags = $('fTags').value.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+        const tags = normalizeTags(state.editorTags);
         return {
             title: $('fTitle').value.trim(),
             slug: $('fSlug').value.trim(),
@@ -390,7 +582,7 @@
             tags,
             draft: $('fDraft').checked,
             cover: { image: $('fCover').value.trim(), alt: $('fCoverAlt').value.trim() },
-            body: $('fBody').value,
+            body: currentBodyMarkdown(),
             extra: (state.current && state.current.extra) || [],
             fileName: (state.current && state.current.fileName) || '',
             sha: (state.current && state.current.sha) || null,
@@ -466,24 +658,8 @@
     }
 
     // ---------------------------------------------------------------
-    // 预览 / 封面预览
+    // 封面预览
     // ---------------------------------------------------------------
-    function setPreview(on) {
-        const ta = $('fBody');
-        const pane = $('previewPane');
-        const btn = $('btnPreview');
-        if (on) {
-            pane.innerHTML = window.marked ? window.marked.parse(ta.value || '') : esc(ta.value);
-            pane.hidden = false;
-            ta.hidden = true;
-            btn.textContent = '继续编辑';
-        } else {
-            pane.hidden = true;
-            ta.hidden = false;
-            btn.textContent = '预览';
-        }
-    }
-
     function updateCoverPreview() {
         const url = $('fCover').value.trim();
         const wrap = $('coverPreview');
@@ -582,45 +758,60 @@
         };
     }
 
-    function insertAtCursor(text) {
-        const ta = $('fBody');
-        const before = ta.value.slice(0, ta.selectionStart);
-        const after = ta.value.slice(ta.selectionEnd);
-        let prefix = '';
-        if (before && !before.endsWith('\n')) prefix = '\n\n';
-        else if (before && !before.endsWith('\n\n')) prefix = '\n';
-        const inserted = prefix + text + '\n';
-        ta.value = before + inserted + after;
-        const pos = (before + inserted).length;
-        ta.selectionStart = ta.selectionEnd = pos;
-        ta.focus();
+    function uploadSummary(ups, prefix) {
+        let saved = 0, compressedCount = 0, convertedCount = 0;
+        ups.forEach((up) => {
+            if (up.compressed) { compressedCount++; saved += up.origSize - up.newSize; }
+            else if (up.converted) convertedCount++;
+        });
+        let extra = '';
+        if (compressedCount) extra += `，${compressedCount} 张已压缩` + (saved > 0 ? `省了 ${fmtSize(saved)}` : '');
+        if (convertedCount) extra += `${extra ? '；' : ''}${convertedCount} 张已转 ${(getUploadPrefs().format || 'webp').toUpperCase()}`;
+        return prefix + (extra ? `（${extra.replace(/^，/, '')}）` : '');
+    }
+
+    // 编辑器内粘贴 / 拖拽 / 点工具栏图片按钮触发：上传到图床后回调插入
+    async function handleEditorBlobUpload(blob, callback) {
+        try {
+            let file = blob;
+            if (!file.name) {
+                const sub = (file.type || 'image/png').split('/')[1] || 'png';
+                const ext = sub === 'jpeg' ? 'jpg' : sub;
+                file = new File([file], `image-${Date.now()}.${ext}`, { type: file.type || 'image/png' });
+            }
+            toast('正在上传图片到图床…');
+            const up = await uploadImage(file);
+            const alt = (file.name || '图片').replace(/\.[^.]+$/, '');
+            callback(up.url, alt);
+            toast(uploadSummary([up], '图片已上传并插入正文'));
+        } catch (e) {
+            toast('图片上传失败：' + (e.message || e));
+        }
     }
 
     async function handleBodyUpload(fileList) {
         const files = Array.from(fileList || []);
         if (!files.length) return;
+        let editor;
+        try { editor = ensureEditor(); } catch (e) { toast(e.message || '编辑器未就绪'); return; }
         const btn = $('btnUploadBody');
         btn.disabled = true;
-        let ok = 0, saved = 0, compressedCount = 0, convertedCount = 0;
+        const ups = [];
         try {
             for (let i = 0; i < files.length; i++) {
                 btn.textContent = `上传中 ${i + 1}/${files.length}…`;
                 const up = await uploadImage(files[i]);
-                if (up.compressed) { compressedCount++; saved += up.origSize - up.newSize; }
-                else if (up.converted) convertedCount++;
+                ups.push(up);
                 const alt = files[i].name.replace(/\.[^.]+$/, '');
-                insertAtCursor(`![${alt}](${up.url})`);
-                ok++;
+                editor.focus();
+                insertImageIntoEditor(up.url, alt);
             }
-            let extra = '';
-            if (compressedCount) extra += `，${compressedCount} 张已压缩` + (saved > 0 ? `省了 ${fmtSize(saved)}` : '');
-            if (convertedCount) extra += `${extra ? '；' : ''}${convertedCount} 张已转 ${(getUploadPrefs().format || 'webp').toUpperCase()}`;
-            toast(`已上传 ${ok} 张图片并插入正文` + (extra ? `（${extra.replace(/^，/, '')}）` : ''));
+            toast(uploadSummary(ups, `已上传 ${ups.length} 张图片并插入正文`));
         } catch (e) {
             toast(e.message || '上传失败');
         } finally {
             btn.disabled = false;
-            btn.textContent = '上传图片';
+            btn.textContent = '插入图片';
             $('bodyFiles').value = '';
         }
     }
@@ -1219,9 +1410,8 @@
         $('btnBack').addEventListener('click', () => { showView('list'); });
         $('btnCancel').addEventListener('click', () => { showView('list'); });
         $('btnSave').addEventListener('click', saveCurrent);
-        $('btnPreview').addEventListener('click', () => {
-            setPreview($('previewPane').hidden);
-        });
+        $('btnModeRich').addEventListener('click', () => setEditorMode('wysiwyg'));
+        $('btnModeMd').addEventListener('click', () => setEditorMode('markdown'));
         $('btnUploadBody').addEventListener('click', () => $('bodyFiles').click());
         $('bodyFiles').addEventListener('change', (e) => handleBodyUpload(e.target.files));
         $('btnUploadCover').addEventListener('click', () => $('coverFile').click());
@@ -1232,15 +1422,27 @@
         });
         $('fCover').addEventListener('change', updateCoverPreview);
 
-        // 正文 Tab 键插入两个空格
-        $('fBody').addEventListener('keydown', (e) => {
-            if (e.key === 'Tab') {
+        // 标签选择器
+        $('fTagInput').addEventListener('input', renderTagPicker);
+        $('fTagInput').addEventListener('keydown', (e) => {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
                 e.preventDefault();
-                const ta = e.target;
-                const s = ta.selectionStart, en = ta.selectionEnd;
-                ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(en);
-                ta.selectionStart = ta.selectionEnd = s + 2;
+                addTag($('fTagInput').value);
+            } else if (e.key === 'Backspace' && !$('fTagInput').value && state.editorTags.length) {
+                e.preventDefault();
+                removeTag(state.editorTags[state.editorTags.length - 1]);
             }
+        });
+        $('tagSelected').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-remove]');
+            if (btn) removeTag(btn.dataset.remove);
+        });
+        $('tagSuggest').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-toggle],[data-add]');
+            if (!btn) return;
+            if (btn.dataset.add != null) addTag(btn.dataset.add);
+            else if (btn.dataset.toggle != null) toggleTag(btn.dataset.toggle);
         });
 
         // 标签页
