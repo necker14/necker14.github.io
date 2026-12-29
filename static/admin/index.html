@@ -288,6 +288,24 @@
                 <input type="password" id="fImgToken" placeholder="imgbed_..." autocomplete="off" spellcheck="false">
             </div>
             <p class="modal-tip">Token 保存在当前浏览器的 localStorage 里，不会写进仓库。</p>
+            <hr class="modal-divider">
+            <div class="field">
+                <label>上传前压缩</label>
+                <label class="check-label"><input type="checkbox" id="fUploadCompress"> 上传前压缩图片（默认关闭，不勾选则原图上传）</label>
+            </div>
+            <div class="field">
+                <label for="fUploadFormat">压缩后格式</label>
+                <select id="fUploadFormat">
+                    <option value="webp">WebP（默认）</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="keep">保持原格式</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="fUploadQuality">压缩质量 <span class="hint">0.3–1.0，默认 0.82</span></label>
+                <input type="number" id="fUploadQuality" min="0.3" max="1" step="0.02" value="0.82">
+            </div>
+            <p class="modal-tip">压缩只重新编码，不改变图片宽高尺寸；GIF、SVG 不处理。设置保存在当前浏览器。</p>
         </div>
         <div class="modal-foot">
             <button class="btn btn-primary" id="btnSaveSettings">保存</button>

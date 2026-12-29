@@ -495,40 +495,56 @@
     }
 
     // ---------------------------------------------------------------
-    // 图片上传到自建图床（上传前自动压缩）
+    // 图片上传到自建图床（是否压缩可在「图床设置」里选，默认传原图）
     // ---------------------------------------------------------------
-    const UPLOAD_MAX_SIDE = 1600; // 压缩后最长边不超过 1600px
-    const UPLOAD_QUALITY = 0.82;  // JPEG 质量
+    const UPLOAD_COMPRESS_KEY = 'blogadmin_upload_compress'; // '1' 开启压缩，默认 '0'
+    const UPLOAD_FORMAT_KEY = 'blogadmin_upload_format';     // 'webp'（默认）| 'jpeg' | 'keep'
+    const UPLOAD_QUALITY_KEY = 'blogadmin_upload_quality';   // 默认 0.82
 
     function fmtSize(bytes) {
         if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
         return Math.max(1, Math.round(bytes / 1024)) + ' KB';
     }
 
-    // 上传前压缩：非 GIF/SVG 图片缩到最长边 1600px；照片类转成 JPEG，
-    // PNG 只在尺寸过大时缩小并保留 PNG；压完反而变大就仍传原图。
-    async function compressImage(file) {
+    function getUploadPrefs() {
+        const q = parseFloat(localStorage.getItem(UPLOAD_QUALITY_KEY));
+        return {
+            compress: localStorage.getItem(UPLOAD_COMPRESS_KEY) === '1',
+            format: localStorage.getItem(UPLOAD_FORMAT_KEY) || 'webp',
+            quality: Math.min(1, Math.max(0.3, isNaN(q) ? 0.82 : q))
+        };
+    }
+
+    // 开启压缩时才处理：保持原始宽高尺寸不变，只重新编码（默认转 WebP）。
+    // GIF / SVG 不处理；重新编码后反而比原图大时保留原图。
+    async function compressImage(file, prefs) {
         const type = file.type || '';
-        const passthrough = { blob: file, name: file.name, compressed: false, origSize: file.size, newSize: file.size };
+        const passthrough = { blob: file, name: file.name, compressed: false, formatLabel: '', origSize: file.size, newSize: file.size };
+        if (!prefs || !prefs.compress) return passthrough;
         if (!type.startsWith('image/') || type === 'image/gif' || type === 'image/svg+xml') return passthrough;
         let bmp = null;
         try { bmp = await createImageBitmap(file); } catch (e) { return passthrough; }
-        const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bmp.width, bmp.height));
-        const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
-        const keepPng = type === 'image/png';
-        if (scale === 1 && keepPng) { if (bmp.close) bmp.close(); return passthrough; }
+        const w = bmp.width, h = bmp.height; // 不改尺寸
+        let outType, ext, label;
+        if (prefs.format === 'webp') { outType = 'image/webp'; ext = '.webp'; label = 'WebP'; }
+        else if (prefs.format === 'jpeg') { outType = 'image/jpeg'; ext = '.jpg'; label = 'JPEG'; }
+        else {
+            if (type === 'image/png' || type === 'image/webp' || type === 'image/jpeg') {
+                outType = type; label = type === 'image/png' ? 'PNG' : (type === 'image/webp' ? 'WebP' : 'JPEG');
+            } else { outType = 'image/jpeg'; label = 'JPEG'; }
+            ext = outType === 'image/png' ? '.png' : (outType === 'image/webp' ? '.webp' : '.jpg');
+        }
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d');
-        if (!keepPng) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+        if (outType === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
         ctx.drawImage(bmp, 0, 0, w, h);
         if (bmp.close) bmp.close();
-        const outType = keepPng ? 'image/png' : 'image/jpeg';
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, outType, keepPng ? undefined : UPLOAD_QUALITY));
+        const lossy = outType !== 'image/png';
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, outType, lossy ? prefs.quality : undefined));
         if (!blob || blob.size >= file.size) return passthrough;
-        const ext = keepPng ? '.png' : '.jpg';
         const name = file.name.replace(/\.[^.]+$/, '') + ext;
-        return { blob, name, compressed: true, origSize: file.size, newSize: blob.size };
+        return { blob, name, compressed: true, formatLabel: label, origSize: file.size, newSize: blob.size };
     }
 
     async function uploadImage(file) {
@@ -537,10 +553,11 @@
             openSettings();
             throw new Error('还没有填写图床 API Token，请先在「设置」里填好');
         }
-        const packed = await compressImage(file);
+        const packed = await compressImage(file, getUploadPrefs());
         const fd = new FormData();
         fd.append('file', packed.blob, packed.name);
-        const res = await fetch(`${IMGBED}/upload?uploadFolder=${encodeURIComponent(IMGBED_FOLDER)}`, {
+        // serverCompress=false：不让图床服务端二次压缩，原图字节原样保存，WebP 也能正常上传
+        const res = await fetch(`${IMGBED}/upload?uploadFolder=${encodeURIComponent(IMGBED_FOLDER)}&serverCompress=false`, {
             method: 'POST',
             headers: { 'Authorization': 'Bearer ' + token },
             body: fd
@@ -553,6 +570,7 @@
         return {
             url: item.src.startsWith('http') ? item.src : IMGBED + item.src,
             compressed: packed.compressed,
+            formatLabel: packed.formatLabel,
             origSize: packed.origSize,
             newSize: packed.newSize
         };
@@ -607,7 +625,7 @@
             $('fCover').value = up.url;
             if (!$('fCoverAlt').value.trim()) $('fCoverAlt').value = file.name.replace(/\.[^.]+$/, '');
             updateCoverPreview();
-            toast(up.compressed ? `封面已上传（${fmtSize(up.origSize)} → ${fmtSize(up.newSize)}）` : '封面已上传');
+            toast(up.compressed ? `封面已上传（转 ${up.formatLabel}：${fmtSize(up.origSize)} → ${fmtSize(up.newSize)}）` : '封面已上传（原图）');
         } catch (e) {
             toast(e.message || '上传失败');
         } finally {
@@ -1132,6 +1150,10 @@
     // ---------------------------------------------------------------
     function openSettings() {
         $('fImgToken').value = localStorage.getItem(IMG_TOKEN_KEY) || '';
+        const prefs = getUploadPrefs();
+        $('fUploadCompress').checked = prefs.compress;
+        $('fUploadFormat').value = prefs.format;
+        $('fUploadQuality').value = prefs.quality;
         $('settingsModal').hidden = false;
     }
 
@@ -1273,6 +1295,10 @@
             const v = $('fImgToken').value.trim();
             if (v) localStorage.setItem(IMG_TOKEN_KEY, v);
             else localStorage.removeItem(IMG_TOKEN_KEY);
+            localStorage.setItem(UPLOAD_COMPRESS_KEY, $('fUploadCompress').checked ? '1' : '0');
+            localStorage.setItem(UPLOAD_FORMAT_KEY, $('fUploadFormat').value || 'webp');
+            const q = parseFloat($('fUploadQuality').value);
+            localStorage.setItem(UPLOAD_QUALITY_KEY, String(Math.min(1, Math.max(0.3, isNaN(q) ? 0.82 : q))));
             closeSettings();
             toast('设置已保存');
         });
