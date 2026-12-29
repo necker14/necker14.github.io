@@ -495,11 +495,12 @@
     }
 
     // ---------------------------------------------------------------
-    // 图片上传到自建图床（是否压缩可在「图床设置」里选，默认传原图）
+    // 图片上传到自建图床（默认转 WebP，不改尺寸；可选是否压缩）
     // ---------------------------------------------------------------
     const UPLOAD_COMPRESS_KEY = 'blogadmin_upload_compress'; // '1' 开启压缩，默认 '0'
     const UPLOAD_FORMAT_KEY = 'blogadmin_upload_format';     // 'webp'（默认）| 'jpeg' | 'keep'
     const UPLOAD_QUALITY_KEY = 'blogadmin_upload_quality';   // 默认 0.82
+    const UPLOAD_CONVERT_QUALITY = 0.92; // 不开启压缩、仅转格式时使用的高质量档位
 
     function fmtSize(bytes) {
         if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
@@ -515,16 +516,13 @@
         };
     }
 
-    // 开启压缩时才处理：保持原始宽高尺寸不变，只重新编码（默认转 WebP）。
-    // GIF / SVG 不处理；重新编码后反而比原图大时保留原图。
+    // 保持原始宽高尺寸不变，只按「上传格式」重新编码（默认 WebP）。
+    // 「上传前压缩」关闭时用高质量档位 0.92 转格式；开启时按设定质量压缩。
+    // GIF / SVG 不处理；同格式且压缩后反而变大时保留原图。
     async function compressImage(file, prefs) {
         const type = file.type || '';
-        const passthrough = { blob: file, name: file.name, compressed: false, formatLabel: '', origSize: file.size, newSize: file.size };
-        if (!prefs || !prefs.compress) return passthrough;
+        const passthrough = { blob: file, name: file.name, compressed: false, converted: false, formatLabel: '', origSize: file.size, newSize: file.size };
         if (!type.startsWith('image/') || type === 'image/gif' || type === 'image/svg+xml') return passthrough;
-        let bmp = null;
-        try { bmp = await createImageBitmap(file); } catch (e) { return passthrough; }
-        const w = bmp.width, h = bmp.height; // 不改尺寸
         let outType, ext, label;
         if (prefs.format === 'webp') { outType = 'image/webp'; ext = '.webp'; label = 'WebP'; }
         else if (prefs.format === 'jpeg') { outType = 'image/jpeg'; ext = '.jpg'; label = 'JPEG'; }
@@ -534,6 +532,11 @@
             } else { outType = 'image/jpeg'; label = 'JPEG'; }
             ext = outType === 'image/png' ? '.png' : (outType === 'image/webp' ? '.webp' : '.jpg');
         }
+        // 格式不变且没开压缩：直接传原图
+        if (!prefs.compress && outType === type) return passthrough;
+        let bmp = null;
+        try { bmp = await createImageBitmap(file); } catch (e) { return passthrough; }
+        const w = bmp.width, h = bmp.height; // 不改尺寸
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d');
@@ -541,10 +544,12 @@
         ctx.drawImage(bmp, 0, 0, w, h);
         if (bmp.close) bmp.close();
         const lossy = outType !== 'image/png';
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, outType, lossy ? prefs.quality : undefined));
-        if (!blob || blob.size >= file.size) return passthrough;
+        const q = prefs.compress ? prefs.quality : UPLOAD_CONVERT_QUALITY;
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, outType, lossy ? q : undefined));
+        if (!blob) return passthrough;
+        if (prefs.compress && outType === type && blob.size >= file.size) return passthrough;
         const name = file.name.replace(/\.[^.]+$/, '') + ext;
-        return { blob, name, compressed: true, formatLabel: label, origSize: file.size, newSize: blob.size };
+        return { blob, name, compressed: prefs.compress, converted: outType !== type, formatLabel: label, origSize: file.size, newSize: blob.size };
     }
 
     async function uploadImage(file) {
@@ -570,6 +575,7 @@
         return {
             url: item.src.startsWith('http') ? item.src : IMGBED + item.src,
             compressed: packed.compressed,
+            converted: packed.converted,
             formatLabel: packed.formatLabel,
             origSize: packed.origSize,
             newSize: packed.newSize
@@ -595,17 +601,21 @@
         if (!files.length) return;
         const btn = $('btnUploadBody');
         btn.disabled = true;
-        let ok = 0, saved = 0, compressedCount = 0;
+        let ok = 0, saved = 0, compressedCount = 0, convertedCount = 0;
         try {
             for (let i = 0; i < files.length; i++) {
                 btn.textContent = `上传中 ${i + 1}/${files.length}…`;
                 const up = await uploadImage(files[i]);
                 if (up.compressed) { compressedCount++; saved += up.origSize - up.newSize; }
+                else if (up.converted) convertedCount++;
                 const alt = files[i].name.replace(/\.[^.]+$/, '');
                 insertAtCursor(`![${alt}](${up.url})`);
                 ok++;
             }
-            toast(`已上传 ${ok} 张图片并插入正文` + (compressedCount ? `（${compressedCount} 张已压缩，省了 ${fmtSize(saved)}）` : ''));
+            let extra = '';
+            if (compressedCount) extra += `，${compressedCount} 张已压缩` + (saved > 0 ? `省了 ${fmtSize(saved)}` : '');
+            if (convertedCount) extra += `${extra ? '；' : ''}${convertedCount} 张已转 ${(getUploadPrefs().format || 'webp').toUpperCase()}`;
+            toast(`已上传 ${ok} 张图片并插入正文` + (extra ? `（${extra.replace(/^，/, '')}）` : ''));
         } catch (e) {
             toast(e.message || '上传失败');
         } finally {
@@ -625,7 +635,9 @@
             $('fCover').value = up.url;
             if (!$('fCoverAlt').value.trim()) $('fCoverAlt').value = file.name.replace(/\.[^.]+$/, '');
             updateCoverPreview();
-            toast(up.compressed ? `封面已上传（转 ${up.formatLabel}：${fmtSize(up.origSize)} → ${fmtSize(up.newSize)}）` : '封面已上传（原图）');
+            toast(up.compressed
+                ? `封面已上传（压缩为 ${up.formatLabel}：${fmtSize(up.origSize)} → ${fmtSize(up.newSize)}）`
+                : (up.converted ? `封面已上传（转 ${up.formatLabel}：${fmtSize(up.origSize)} → ${fmtSize(up.newSize)}）` : '封面已上传（原图）'));
         } catch (e) {
             toast(e.message || '上传失败');
         } finally {
