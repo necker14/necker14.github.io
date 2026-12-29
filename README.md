@@ -46,7 +46,7 @@ cover:
 线上地址：<https://necker14.github.io/admin/>，不用本地环境，浏览器里就能增删改文章、上传图片。
 
 1. **首次连接 GitHub**：按页面提示创建一个 Fine-grained Token（Repository access 只选 `necker14/necker14.github.io`，Repository permissions → Contents 设为 Read and write），粘贴后点「连接」。Token 只存在当前浏览器的 localStorage。
-2. **设置图床 Token**：点右上角「设置」，填入图床 API Token（仅需 upload 权限，可在图床管理后台 → API Token 里创建），之后就能在正文/封面处直接上传图片到图床 `blog` 目录。上传前可在右上角「图床设置」里选上传格式与是否压缩：默认把 JPG/PNG 转成 WebP 后上传（不改宽高尺寸，关闭压缩时用高质量 0.92 转格式），开启压缩后按设定质量（默认 0.82）压缩；格式也可选 JPEG/保持原格式，GIF/SVG 不处理。
+2. **设置图床 Token**：点右上角「设置」，填入图床 API Token（仅需 upload 权限，可在图床管理后台 → API Token 里创建），之后就能在正文/封面处直接上传图片到图床 `blog` 目录。上传前可在右上角「图床设置」里修改图床地址、上传目录，并选择上传格式与是否压缩：默认把 JPG/PNG 转成 WebP 后上传（不改宽高尺寸，关闭压缩时用高质量 0.92 转格式），开启压缩后按设定质量（默认 0.82）压缩；格式也可选 JPEG/保持原格式，GIF/SVG 不处理。
 3. 支持：文章列表、新建/编辑文章（标题、slug、日期、标签、草稿、封面、正文）、删除文章、上传正文图片和封面。正文默认用 Toast UI 富文本编辑器（所见即所得），可切换到 Markdown 源码；粘贴/拖拽或点「插入图片」都会自动上传到图床并插入图片。标签可直接点选已有标签，也可输入新标签回车添加。
 4. 保存/删除会直接向 `main` 分支提交 commit，GitHub Actions 约 1 分钟后自动部署上线；草稿（`draft: true`）不会发布。
 

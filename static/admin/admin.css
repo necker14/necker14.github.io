@@ -281,7 +281,7 @@ code {
     margin-left: 4px;
 }
 
-input[type="text"], input[type="password"], input[type="date"], input[type="number"], textarea {
+input[type="text"], input[type="url"], input[type="password"], input[type="date"], input[type="number"], textarea {
     width: 100%;
     padding: 9px 12px;
     font-size: 14.5px;
@@ -408,6 +408,9 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 .modal-card {
     width: 100%;
     max-width: 520px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
     background: #fff;
     border-radius: 14px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
@@ -423,7 +426,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 }
 .modal-head h2 { margin: 0; font-size: 17px; }
 
-.modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 
 .kv { font-size: 13.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
 .kv span { width: 84px; flex-shrink: 0; }

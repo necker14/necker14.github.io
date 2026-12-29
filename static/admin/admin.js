@@ -7,11 +7,13 @@
     const BRANCH = 'main';
     const POSTS_DIR = 'content/posts';
     const SITE = 'https://necker14.github.io';
-    const IMGBED = 'https://cloudflare-imgbed-dxo.pages.dev';
-    const IMGBED_FOLDER = 'blog';
+    const DEFAULT_IMGBED = 'https://cloudflare-imgbed-dxo.pages.dev';
+    const DEFAULT_IMGBED_FOLDER = 'blog';
 
     const GH_TOKEN_KEY = 'blogadmin_gh_token';
     const IMG_TOKEN_KEY = 'blogadmin_imgbed_token';
+    const IMG_URL_KEY = 'blogadmin_imgbed_url';
+    const IMG_FOLDER_KEY = 'blogadmin_imgbed_folder';
 
     const $ = (id) => document.getElementById(id);
     const state = {
@@ -718,17 +720,31 @@
         return { blob, name, compressed: prefs.compress, converted: outType !== type, formatLabel: label, origSize: file.size, newSize: blob.size };
     }
 
+    function getImgbedBase() {
+        const saved = (localStorage.getItem(IMG_URL_KEY) || '').trim().replace(/\/+$/, '');
+        return saved || DEFAULT_IMGBED;
+    }
+
+    function getImgbedFolder() {
+        const saved = localStorage.getItem(IMG_FOLDER_KEY);
+        if (saved === null) return DEFAULT_IMGBED_FOLDER;
+        return saved.trim().replace(/^\/+|\/+$/g, '');
+    }
+
     async function uploadImage(file) {
         const token = localStorage.getItem(IMG_TOKEN_KEY);
         if (!token) {
             openSettings();
             throw new Error('还没有填写图床 API Token，请先在「设置」里填好');
         }
+        const base = getImgbedBase();
+        const folder = getImgbedFolder();
+        const uploadUrl = `${base}/upload?serverCompress=false` + (folder ? `&uploadFolder=${encodeURIComponent(folder)}` : '');
         const packed = await compressImage(file, getUploadPrefs());
         const fd = new FormData();
         fd.append('file', packed.blob, packed.name);
         // serverCompress=false：不让图床服务端二次压缩，原图字节原样保存，WebP 也能正常上传
-        const res = await fetch(`${IMGBED}/upload?uploadFolder=${encodeURIComponent(IMGBED_FOLDER)}&serverCompress=false`, {
+        const res = await fetch(uploadUrl, {
             method: 'POST',
             headers: { 'Authorization': 'Bearer ' + token },
             body: fd
@@ -739,7 +755,7 @@
         const item = Array.isArray(data) ? data[0] : data;
         if (!item || !item.src) throw new Error('图床返回异常：' + JSON.stringify(data).slice(0, 120));
         return {
-            url: item.src.startsWith('http') ? item.src : IMGBED + item.src,
+            url: /^https?:\/\//i.test(item.src) ? item.src : base + item.src,
             compressed: packed.compressed,
             converted: packed.converted,
             formatLabel: packed.formatLabel,
@@ -1315,6 +1331,8 @@
     // 设置弹窗
     // ---------------------------------------------------------------
     function openSettings() {
+        $('fImgUrl').value = getImgbedBase();
+        $('fImgFolder').value = getImgbedFolder();
         $('fImgToken').value = localStorage.getItem(IMG_TOKEN_KEY) || '';
         const prefs = getUploadPrefs();
         $('fUploadCompress').checked = prefs.compress;
@@ -1467,6 +1485,14 @@
         // 设置弹窗
         $('btnCloseSettings').addEventListener('click', closeSettings);
         $('btnSaveSettings').addEventListener('click', () => {
+            const url = $('fImgUrl').value.trim().replace(/\/+$/, '') || DEFAULT_IMGBED;
+            if (!/^https?:\/\//i.test(url)) {
+                toast('图床地址需以 http:// 或 https:// 开头');
+                return;
+            }
+            const folder = $('fImgFolder').value.trim().replace(/^\/+|\/+$/g, '');
+            localStorage.setItem(IMG_URL_KEY, url);
+            localStorage.setItem(IMG_FOLDER_KEY, folder);
             const v = $('fImgToken').value.trim();
             if (v) localStorage.setItem(IMG_TOKEN_KEY, v);
             else localStorage.removeItem(IMG_TOKEN_KEY);
