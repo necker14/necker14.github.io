@@ -5,7 +5,7 @@ date: 2020-01-28
 tags: ["念旧", "思想", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444459852_ping-fan.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507443880_1798444459852_ping-fan.jpg"
   alt: "平凡"
   relative: false
   hiddenInList: false

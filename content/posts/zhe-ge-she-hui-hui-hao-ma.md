@@ -5,7 +5,7 @@ date: 2019-06-19
 tags: ["思想"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444469750_zhe-ge-she-hui-hui-hao-ma.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507449958_1798444469750_zhe-ge-she-hui-hui-hao-ma.jpg"
   alt: "这个社会会好吗？"
   relative: false
   hiddenInList: false

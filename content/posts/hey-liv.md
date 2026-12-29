@@ -5,7 +5,7 @@ date: 2020-09-25
 tags: ["杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444406170_hey-liv.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507406605_1798444406170_hey-liv.jpg"
   alt: "Hey Liv"
   relative: false
   hiddenInList: false

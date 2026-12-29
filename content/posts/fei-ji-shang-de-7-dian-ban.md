@@ -5,7 +5,7 @@ date: 2021-07-09
 tags: ["旅行", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444408148_fei-ji-shang-de-7-dian-ban.JPG"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507412021_1798444408148_fei-ji-shang-de-7-dian-ban.jpg"
   alt: "飞机上的7点半"
   relative: false
   hiddenInList: false

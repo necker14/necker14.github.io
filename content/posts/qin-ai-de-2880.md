@@ -5,7 +5,7 @@ date: 2021-03-27
 tags: ["信", "念旧", "玩", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444424364_qin-ai-de-2880.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507416735_1798444424364_qin-ai-de-2880.jpg"
   alt: "亲爱的 2880"
   relative: false
   hiddenInList: false

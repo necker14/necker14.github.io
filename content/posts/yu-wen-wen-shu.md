@@ -5,7 +5,7 @@ date: 2020-01-19
 tags: ["念旧", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444481477_yu-wen-wen-shu.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507463618_1798444481477_yu-wen-wen-shu.jpg"
   alt: "与文雯书"
   relative: false
   hiddenInList: false

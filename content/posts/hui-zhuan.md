@@ -5,7 +5,7 @@ date: 2019-07-16
 tags: ["思想", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444414500_hui-zhuan.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507413095_1798444414500_hui-zhuan.jpg"
   alt: "回转"
   relative: false
   hiddenInList: false

@@ -5,7 +5,7 @@ date: 2020-05-18
 tags: ["影视", "思想"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444451460_wang-ge.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507433662_1798444451460_wang-ge.jpg"
   alt: "网格"
   relative: false
   hiddenInList: false

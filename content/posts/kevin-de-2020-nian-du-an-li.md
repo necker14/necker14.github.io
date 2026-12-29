@@ -5,7 +5,7 @@ date: 2021-02-10
 tags: ["影视", "念旧", "玩"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444420875_kevin-de-2020-nian-du-an-li.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507417843_1798444420875_kevin-de-2020-nian-du-an-li.jpg"
   alt: "Kevin的2020年度安利"
   relative: false
   hiddenInList: false

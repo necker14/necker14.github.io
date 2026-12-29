@@ -5,7 +5,7 @@ date: 2020-05-25
 tags: ["念旧"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444406124_fuck-growth.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507401431_1798444406124_fuck-growth.jpg"
   alt: "fuck growth"
   relative: false
   hiddenInList: false

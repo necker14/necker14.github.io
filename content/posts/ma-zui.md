@@ -5,7 +5,7 @@ date: 2021-01-13
 tags: ["念旧", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798443887142_ma-zui.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507103280_1798443887142_ma-zui.jpg"
   alt: "麻醉"
   relative: false
   hiddenInList: false

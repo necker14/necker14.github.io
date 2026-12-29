@@ -5,7 +5,7 @@ date: 2020-10-15
 tags: ["念旧"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444465088_xin-jian-zheng-li.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507450837_1798444465088_xin-jian-zheng-li.jpg"
   alt: "信件整理"
   relative: false
   hiddenInList: false
@@ -42,7 +42,7 @@ A:
 ---
 
 A:  
-![](https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444383701_1602739912870.jpg)
+![](https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507391320_1798444383701_1602739912870.jpg)
 
 B:  
 我会尽快给你回信。

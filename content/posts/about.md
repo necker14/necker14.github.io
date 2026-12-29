@@ -5,7 +5,7 @@ date: 2019-06-19
 tags: ["杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444392501_about.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507397786_1798444392501_about.jpg"
   alt: "关于"
   relative: false
   hiddenInList: false

@@ -5,7 +5,7 @@ date: 2022-04-29
 tags: ["念旧", "思想", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444460342_jian-ying.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507446603_1798444460342_jian-ying.jpg"
   alt: "剪影"
   relative: false
   hiddenInList: false

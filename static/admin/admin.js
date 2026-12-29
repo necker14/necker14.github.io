@@ -495,16 +495,51 @@
     }
 
     // ---------------------------------------------------------------
-    // 图片上传到自建图床
+    // 图片上传到自建图床（上传前自动压缩）
     // ---------------------------------------------------------------
+    const UPLOAD_MAX_SIDE = 1600; // 压缩后最长边不超过 1600px
+    const UPLOAD_QUALITY = 0.82;  // JPEG 质量
+
+    function fmtSize(bytes) {
+        if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
+        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    }
+
+    // 上传前压缩：非 GIF/SVG 图片缩到最长边 1600px；照片类转成 JPEG，
+    // PNG 只在尺寸过大时缩小并保留 PNG；压完反而变大就仍传原图。
+    async function compressImage(file) {
+        const type = file.type || '';
+        const passthrough = { blob: file, name: file.name, compressed: false, origSize: file.size, newSize: file.size };
+        if (!type.startsWith('image/') || type === 'image/gif' || type === 'image/svg+xml') return passthrough;
+        let bmp = null;
+        try { bmp = await createImageBitmap(file); } catch (e) { return passthrough; }
+        const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bmp.width, bmp.height));
+        const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+        const keepPng = type === 'image/png';
+        if (scale === 1 && keepPng) { if (bmp.close) bmp.close(); return passthrough; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!keepPng) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+        ctx.drawImage(bmp, 0, 0, w, h);
+        if (bmp.close) bmp.close();
+        const outType = keepPng ? 'image/png' : 'image/jpeg';
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, outType, keepPng ? undefined : UPLOAD_QUALITY));
+        if (!blob || blob.size >= file.size) return passthrough;
+        const ext = keepPng ? '.png' : '.jpg';
+        const name = file.name.replace(/\.[^.]+$/, '') + ext;
+        return { blob, name, compressed: true, origSize: file.size, newSize: blob.size };
+    }
+
     async function uploadImage(file) {
         const token = localStorage.getItem(IMG_TOKEN_KEY);
         if (!token) {
             openSettings();
             throw new Error('还没有填写图床 API Token，请先在「设置」里填好');
         }
+        const packed = await compressImage(file);
         const fd = new FormData();
-        fd.append('file', file, file.name);
+        fd.append('file', packed.blob, packed.name);
         const res = await fetch(`${IMGBED}/upload?uploadFolder=${encodeURIComponent(IMGBED_FOLDER)}`, {
             method: 'POST',
             headers: { 'Authorization': 'Bearer ' + token },
@@ -515,7 +550,12 @@
         try { data = await res.json(); } catch (e) { /* ignore */ }
         const item = Array.isArray(data) ? data[0] : data;
         if (!item || !item.src) throw new Error('图床返回异常：' + JSON.stringify(data).slice(0, 120));
-        return item.src.startsWith('http') ? item.src : IMGBED + item.src;
+        return {
+            url: item.src.startsWith('http') ? item.src : IMGBED + item.src,
+            compressed: packed.compressed,
+            origSize: packed.origSize,
+            newSize: packed.newSize
+        };
     }
 
     function insertAtCursor(text) {
@@ -537,16 +577,17 @@
         if (!files.length) return;
         const btn = $('btnUploadBody');
         btn.disabled = true;
-        let ok = 0;
+        let ok = 0, saved = 0, compressedCount = 0;
         try {
             for (let i = 0; i < files.length; i++) {
                 btn.textContent = `上传中 ${i + 1}/${files.length}…`;
-                const url = await uploadImage(files[i]);
+                const up = await uploadImage(files[i]);
+                if (up.compressed) { compressedCount++; saved += up.origSize - up.newSize; }
                 const alt = files[i].name.replace(/\.[^.]+$/, '');
-                insertAtCursor(`![${alt}](${url})`);
+                insertAtCursor(`![${alt}](${up.url})`);
                 ok++;
             }
-            toast(`已上传 ${ok} 张图片并插入正文`);
+            toast(`已上传 ${ok} 张图片并插入正文` + (compressedCount ? `（${compressedCount} 张已压缩，省了 ${fmtSize(saved)}）` : ''));
         } catch (e) {
             toast(e.message || '上传失败');
         } finally {
@@ -562,11 +603,11 @@
         btn.disabled = true;
         btn.textContent = '上传中…';
         try {
-            const url = await uploadImage(file);
-            $('fCover').value = url;
+            const up = await uploadImage(file);
+            $('fCover').value = up.url;
             if (!$('fCoverAlt').value.trim()) $('fCoverAlt').value = file.name.replace(/\.[^.]+$/, '');
             updateCoverPreview();
-            toast('封面已上传');
+            toast(up.compressed ? `封面已上传（${fmtSize(up.origSize)} → ${fmtSize(up.newSize)}）` : '封面已上传');
         } catch (e) {
             toast(e.message || '上传失败');
         } finally {

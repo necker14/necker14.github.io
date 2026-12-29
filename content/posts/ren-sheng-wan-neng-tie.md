@@ -5,7 +5,7 @@ date: 2021-11-17
 tags: ["思想", "杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444429565_ren-sheng-wan-neng-tie.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507428165_1798444429565_ren-sheng-wan-neng-tie.jpg"
   alt: "人生万能帖"
   relative: false
   hiddenInList: false

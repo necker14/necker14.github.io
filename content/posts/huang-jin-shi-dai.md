@@ -5,7 +5,7 @@ date: 2020-07-09
 tags: ["念旧", "思想"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444425757_huang-jin-shi-dai.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507424304_1798444425757_huang-jin-shi-dai.jpg"
   alt: "黄金时代"
   relative: false
   hiddenInList: false
@@ -30,4 +30,4 @@ cover:
 
 我可以预见到，我会平淡地度过我的黄金时代，就像是平淡度过我的以前的所有生命阶段。
 
-![我的自拍像](https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444316724_1594290878232.jpg)
+![我的自拍像](https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507384561_1798444316724_1594290878232.jpg)

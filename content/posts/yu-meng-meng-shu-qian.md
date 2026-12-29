@@ -5,7 +5,7 @@ date: 2019-06-19
 tags: ["杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444472999_yu-meng-meng-shu-qian.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507463106_1798444472999_yu-meng-meng-shu-qian.jpg"
   alt: "与梦梦书——前"
   relative: false
   hiddenInList: false

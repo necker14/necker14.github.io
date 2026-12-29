@@ -5,7 +5,7 @@ date: 2019-06-19
 tags: ["杂乱"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444459041_yu-fu-shu.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507437672_1798444459041_yu-fu-shu.jpg"
   alt: "与父书"
   relative: false
   hiddenInList: false

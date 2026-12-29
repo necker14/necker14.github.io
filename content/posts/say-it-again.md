@@ -5,7 +5,7 @@ date: 2019-06-24
 tags: ["玩"]
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444443467_say-it-again.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507430094_1798444443467_say-it-again.jpg"
   alt: "Say it again"
   relative: false
   hiddenInList: false

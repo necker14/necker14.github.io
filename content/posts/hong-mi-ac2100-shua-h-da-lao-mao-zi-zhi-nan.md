@@ -4,7 +4,7 @@ slug: "hong-mi-ac2100-shua-h-da-lao-mao-zi-zhi-nan"
 date: 2020-09-04
 draft: false
 cover:
-  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798444422884_hong-mi-ac2100-shua-h-da-lao-mao-zi-zhi-nan.jpg"
+  image: "https://cloudflare-imgbed-dxo.pages.dev/file/blog/1798507418550_1798444422884_hong-mi-ac2100-shua-h-da-lao-mao-zi-zhi-nan.jpg"
   alt: "红米AC2100刷H大老毛子指南"
   relative: false
   hiddenInList: false
